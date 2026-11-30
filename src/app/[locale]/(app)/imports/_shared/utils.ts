@@ -30,8 +30,10 @@ export function optionalId(value: string | undefined): number | undefined {
   return Number.isInteger(id) && id > 0 ? id : undefined;
 }
 
-export const WHOLE_NUMBER = /^-?\d+$/;
-export const NON_NEGATIVE_WHOLE_NUMBER = /^\d+$/;
+export {
+  NON_NEGATIVE_WHOLE_NUMBER,
+  WHOLE_NUMBER,
+} from '@/src/lib/unitFields';
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Today's calendar day in the browser's time zone, as `YYYY-MM-DD`. */

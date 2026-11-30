@@ -26,6 +26,9 @@ interface CustomerEditModalProps {
 }
 
 type FormState = {
+  customer_name: string;
+  /** '1' male, '0' female, '' not recorded. */
+  is_male: string;
   id_type: string;
   id_number: string;
   mobile_number: string;
@@ -36,11 +39,16 @@ type FormState = {
 type FormErrors = Partial<Record<keyof FormState, string>>;
 type TextFormField = Extract<
   keyof FormState,
-  'id_number' | 'mobile_number' | 'first_address' | 'email'
+  'customer_name' | 'id_number' | 'mobile_number' | 'first_address' | 'email'
 >;
 
 function toFormState(customer: Customer): FormState {
   return {
+    customer_name: customer.customer_name ?? '',
+    is_male:
+      customer.is_male === 0 || customer.is_male === 1
+        ? String(customer.is_male)
+        : '',
     id_type: customer.id_type != null ? String(customer.id_type) : '',
     id_number: customer.id_number ?? '',
     mobile_number: customer.mobile_number ?? '',
@@ -64,7 +72,19 @@ function buildUpdatedCustomerPayload(
     payload.id_type = currentIdType;
   }
 
-  const textFields: TextFormField[] = [
+  // A name is required: a blank one is refused by validate(), never sent.
+  const name = normalizeText(form.customer_name);
+  if (name && name !== normalizeText(customer.customer_name)) {
+    payload.customer_name = name;
+  }
+
+  // The API takes 1 or 0; a gender once recorded can be changed, not cleared.
+  if (form.is_male === '1' || form.is_male === '0') {
+    const isMale = form.is_male === '1' ? 1 : 0;
+    if (isMale !== customer.is_male) payload.is_male = isMale;
+  }
+
+  const textFields: Exclude<TextFormField, 'customer_name'>[] = [
     'id_number',
     'mobile_number',
     'first_address',
@@ -135,6 +155,10 @@ export default function CustomerEditModal({
   const idTypeOptions: SelectOption[] = (dropdowns?.id_types ?? []).map(
     (opt) => ({ value: String(opt.id), label: opt.name }),
   );
+  const genderOptions: SelectOption[] = [
+    { value: '1', label: tEdit('male') },
+    { value: '0', label: tEdit('female') },
+  ];
   const hasChanges =
     Object.keys(buildUpdatedCustomerPayload(customer, form)).length > 0;
 
@@ -145,6 +169,10 @@ export default function CustomerEditModal({
 
   const validate = (): boolean => {
     const next: FormErrors = {};
+
+    if (!form.customer_name.trim()) {
+      next.customer_name = tEdit('customerNameRequired');
+    }
 
     if (form.id_number.trim()) {
       const len = form.id_number.trim().length;
@@ -224,6 +252,29 @@ export default function CustomerEditModal({
             onChange={() => undefined}
             readOnly
             disabled
+          />
+
+          {/* Name */}
+          <Input
+            label={`${t('customerName')} *`}
+            name="customer_name"
+            type="text"
+            value={form.customer_name}
+            onChange={(e) => handleChange('customer_name', e.target.value)}
+            maxLength={255}
+            dir="auto"
+            errors={errors.customer_name ? [errors.customer_name] : undefined}
+          />
+
+          {/* Gender */}
+          <Select
+            label={tEdit('gender')}
+            name="is_male"
+            options={genderOptions}
+            placeholder={tEdit('genderNotSet')}
+            value={form.is_male}
+            onChange={(e) => handleChange('is_male', e.target.value)}
+            searchable={false}
           />
 
           {/* ID Type */}

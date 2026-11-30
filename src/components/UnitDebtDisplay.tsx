@@ -15,6 +15,8 @@ interface UnitDebtDisplayProps {
     debitAmount: string;
     updatedAt: string;
   };
+  /** An action shown beside the title, e.g. the Units screen's Edit. */
+  action?: React.ReactNode;
 }
 
 function formatUpdatedAt(value: string, locale: string): string {
@@ -33,12 +35,16 @@ export default function UnitDebtDisplay({
   debitAmount,
   debtUpdatedAt,
   labels,
+  action,
 }: UnitDebtDisplayProps) {
   const locale = useLocale();
 
   return (
     <MainBox>
-      <SectionHeader icon={EgpSign} title={labels.title} />
+      <div className="flex items-start justify-between gap-3">
+        <SectionHeader icon={EgpSign} title={labels.title} />
+        {action}
+      </div>
       {debitAmount === null ? (
         <p className="text-sm text-slate-500 py-4">{labels.noDebt}</p>
       ) : (

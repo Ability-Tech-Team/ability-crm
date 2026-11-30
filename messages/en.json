@@ -61,7 +61,8 @@
     "settings": "Settings",
     "importUnitDebts": "Import Unit Debts",
     "projects": "Projects",
-    "subProjects": "Sub-projects"
+    "subProjects": "Sub-projects",
+    "customerRelatives": "Relatives"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -251,9 +252,10 @@
       "notFound": "Customer not found",
       "notFoundMessage": "The customer you are looking for does not exist.",
       "editCustomer": "Edit Customer",
-      "deleteCustomer": "Delete customer",
-      "deleteCustomerTitle": "Delete this customer?",
-      "deleteCustomerMessage": "Deleting {name} is final: there is no restore, and their national ID can’t be used for another customer."
+      "activateCustomer": "Activate Customer",
+      "deactivateCustomer": "Deactivate Customer",
+      "activateCustomerTitle": "Activate customer",
+      "deactivateCustomerTitle": "Deactivate customer"
     },
     "edit": {
       "title": "Edit Customer Information",
@@ -264,7 +266,12 @@
       "emailPlaceholder": "Enter email address",
       "idNumberLengthError": "ID number must be between 5 and 14 characters.",
       "mobileNumberFormatError": "Mobile number must be exactly 11 digits.",
-      "emailFormatError": "Please enter a valid email address."
+      "emailFormatError": "Please enter a valid email address.",
+      "customerNameRequired": "Enter the customer's name.",
+      "gender": "Gender",
+      "genderNotSet": "Not recorded",
+      "male": "Male",
+      "female": "Female"
     },
     "relativeRequests": {
       "title": "Owner Relative Requests",
@@ -323,6 +330,30 @@
         "empty": "No media available",
         "view": "View"
       }
+    },
+    "relatives": {
+      "title": "Relatives",
+      "description": "The relatives on the project's units. Add them on Imports → Relatives; here you change the relation, or deactivate a relative (they keep their relation and can be reactivated). A relative's own details are edited on their customer page.",
+      "search": "Search",
+      "searchPlaceholder": "Name, ID number, mobile or unit number",
+      "results": "Relatives",
+      "noRelativesFound": "No relatives found",
+      "loadError": "Failed to load relatives. Please try again.",
+      "columns": {
+        "relative": "Relative",
+        "owner": "Owner",
+        "relation": "Relation",
+        "subProject": "Sub-project",
+        "startDate": "Start Date",
+        "endDate": "End Date"
+      },
+      "editRelation": "Edit relation",
+      "editRelationTitle": "Edit the relation of {name}",
+      "relationHint": "The relation the owner gave them. Their name, mobile and ID are changed on their customer page.",
+      "activateTitle": "Reactivate relative",
+      "deactivateTitle": "Deactivate relative",
+      "activateMessage": "Reactivate {name} on unit {unit}? They get their access to the unit back.",
+      "deactivateMessage": "Deactivate {name} on unit {unit}? They lose their access to the unit, and keep their relation for a later reactivation."
     }
   },
   "inquiries": {
@@ -574,7 +605,8 @@
         "source": "Source",
         "reviewStatus": "Review Status",
         "delegateName": "Delegate Name",
-        "delegateNid": "Delegate NID"
+        "delegateNid": "Delegate NID",
+        "rejectReason": "Reject Reason"
       },
       "detail": {
         "title": "Rental Request Details",
@@ -646,7 +678,8 @@
         "relativeMarkedForDeletion": "Marked for removal",
         "undoDeleteRelative": "Undo",
         "existingRelativeBadge": "Existing",
-        "newRelativeBadge": "New"
+        "newRelativeBadge": "New",
+        "rejectReasonPlaceholder": "Why is this request rejected? (up to 255 characters)"
       }
     },
     "create": {
@@ -1279,6 +1312,24 @@
         "signDate": "Sign date",
         "editSuccess": "Ownership updated."
       }
+    },
+    "edit": {
+      "editUnit": "Edit Unit",
+      "editUnitTitle": "Edit unit {unit}",
+      "editUnitDescription": "The unit number and sub-project can't be changed. Use Assign Location for the location.",
+      "activateUnit": "Activate Unit",
+      "deactivateUnit": "Deactivate Unit",
+      "activateUnitTitle": "Activate unit",
+      "deactivateUnitTitle": "Deactivate unit",
+      "editDebt": "Edit",
+      "editDebtTitle": "Debt of unit {unit}",
+      "editDebtDescription": "The amount replaces the unit's debt, as a unit debts sheet row does.",
+      "required": "This field is required.",
+      "tooLong": "This is too long.",
+      "wholeNumber": "Enter a whole number.",
+      "nonNegativeNumber": "Enter a number of 0 or more.",
+      "amountFormat": "Enter an amount, with up to 2 decimals.",
+      "amountRange": "The amount must be less than 1,000,000,000,000."
     }
   },
   "legalEmployees": {
@@ -1792,7 +1843,9 @@
     "ownership": "Ownership",
     "erpAccountCode": "ERP account code",
     "erpCode": "Code",
-    "erpName": "Name"
+    "erpName": "Name",
+    "allProjects": "All projects",
+    "saving": "Saving…"
   },
   "locations": {
     "title": "Locations",
@@ -1801,7 +1854,11 @@
     "locationType": "Location Type",
     "locationCode": "Location Code",
     "actions": "Actions",
-    "noLocations": "No locations found"
+    "noLocations": "No locations found",
+    "subProject": "Sub-project",
+    "allSubProjects": "All sub-projects",
+    "defaultSubProject": "Default sub-project",
+    "subProjectMoveHint": "Its sub-locations move with it."
   },
   "rentalCompanies": {
     "title": "Rental Companies",
@@ -2319,7 +2376,12 @@
     "DEFAULT_SUB_PROJECT_REQUIRED": "The default sub-project can't be turned off or deleted.",
     "SUB_PROJECT_HAS_UNITS": "This sub-project still has units, so it can't be turned off or deleted.",
     "SUB_PROJECT_HAS_CUSTOMERS": "This sub-project still has customers, so it can't be turned off or deleted.",
-    "ROLE_NOT_IN_PROJECT": "The role doesn't belong to the user's project. Choose a role of that project."
+    "ROLE_NOT_IN_PROJECT": "The role doesn't belong to the user's project. Choose a role of that project.",
+    "RELATIVE_NOT_FOUND": "The relative wasn’t found on this unit.",
+    "SUB_PROJECT_HAS_LOCATIONS": "This sub-project still has locations, so it can't be deleted.",
+    "LOCATION_SUB_PROJECT_MISMATCH": "A sub-location is in its parent location's sub-project.",
+    "INVALID_PARENT_LOCATION": "Choose a parent location of this project.",
+    "WALKIN_REQUEST_NOT_FOUND": "The rental request wasn’t found, or it was already reviewed."
   },
   "imports": {
     "fileLabel": "Excel sheet",

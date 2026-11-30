@@ -576,6 +576,8 @@ export interface GetEndDaySummaryParams {
   safe_id?: number;
   to_date?: string;
   is_report?: number;
+  /** The Super Admin's report filter: a project, or 1 for every active project. */
+  project_id?: number;
 }
 
 export interface SettleEndDayParams {
@@ -606,6 +608,7 @@ export async function getEndDaySummary(
         ...(params.safe_id ? { safe_id: params.safe_id } : {}),
         ...(params.to_date ? { to_date: params.to_date } : {}),
         ...(params.is_report ? { is_report: params.is_report } : {}),
+        ...(params.project_id ? { project_id: params.project_id } : {}),
       },
       signal,
     },

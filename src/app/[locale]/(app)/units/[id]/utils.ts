@@ -1,5 +1,11 @@
 import type { UpdateOwnershipDto } from '@/src/services/customers';
-import type { CustomerUnit, OwnershipHistory } from '@/src/services/units';
+import type {
+  CustomerUnit,
+  OwnershipHistory,
+  Unit,
+  UpdateUnitPayload,
+} from '@/src/services/units';
+import type { UnitEditValues } from './schema';
 
 /** An ownership row as the edit form sees it, current or ended. */
 export type OwnershipEditTarget = {
@@ -115,4 +121,81 @@ export function buildOwnershipUpdatePayload(
   if (target.isEnded && changed('end_date')) payload.end_date = values.end_date;
 
   return payload;
+}
+
+// ── Editing the unit ────────────────────────────────────────
+
+const text = (value: string | number | null | undefined): string =>
+  value === null || value === undefined ? '' : String(value);
+const flag = (value: number | null | undefined): string =>
+  value === 1 ? '1' : '0';
+
+/** The edit form's values, from the unit as loaded. */
+export function getUnitEditInitialValues(unit: Unit): UnitEditValues {
+  const specs = unit.unit_specifications;
+  return {
+    unit_type_id: text(specs?.unit_type_id || ''),
+    total_area: text(specs?.total_area),
+    floor: text(specs?.floor),
+    address: text(specs?.address),
+    room_no: text(specs?.room_no),
+    path_room_no: text(specs?.path_room_no),
+    living_room_no: text(specs?.living_room_no),
+    balcony_no: text(specs?.balcony_no),
+    delivery_date: toDateInput(unit.delivery_date),
+    contracting_date: toDateInput(unit.contracting_date),
+    notes: text(unit.notes),
+    is_furnished: flag(specs?.is_furnished),
+    is_broker: flag(unit.is_broker),
+  };
+}
+
+const SPEC_COUNTS = [
+  'floor',
+  'room_no',
+  'path_room_no',
+  'living_room_no',
+  'balcony_no',
+] as const;
+
+/**
+ * The update body: only what changed, a blank optional field as null (the
+ * API then clears it). Null when nothing changed.
+ */
+export function buildUnitUpdatePayload(
+  unit: Unit,
+  values: UnitEditValues,
+): UpdateUnitPayload | null {
+  const before = getUnitEditInitialValues(unit);
+  const changed = (key: keyof UnitEditValues) =>
+    (values[key] ?? '').trim() !== (before[key] ?? '').trim();
+  const blankOr = <T>(value: string | undefined, read: (text: string) => T) => {
+    const trimmed = value?.trim() ?? '';
+    return trimmed ? read(trimmed) : null;
+  };
+
+  const specs: NonNullable<UpdateUnitPayload['unit_specifications']> = {};
+  if (changed('unit_type_id')) specs.unit_type_id = Number(values.unit_type_id);
+  if (changed('total_area')) specs.total_area = Number(values.total_area.trim());
+  if (changed('address')) specs.address = blankOr(values.address, (v) => v);
+  for (const key of SPEC_COUNTS) {
+    if (changed(key)) specs[key] = blankOr(values[key], (v) => Number.parseInt(v, 10));
+  }
+  if (changed('is_furnished')) specs.is_furnished = values.is_furnished === '1' ? 1 : 0;
+
+  const payload: UpdateUnitPayload = {};
+  if (changed('notes')) payload.notes = blankOr(values.notes, (v) => v);
+  if (changed('delivery_date')) payload.delivery_date = blankOr(values.delivery_date, (v) => v);
+  if (changed('contracting_date')) {
+    payload.contracting_date = blankOr(values.contracting_date, (v) => v);
+  }
+  if (changed('is_broker')) payload.is_broker = values.is_broker === '1' ? 1 : 0;
+  if (Object.keys(specs).length > 0) payload.unit_specifications = specs;
+
+  if (Object.keys(payload).length === 0) return null;
+  return {
+    ...payload,
+    unit_id: unit.unit_id ?? unit.id,
+    project_id: unit.project_id,
+  };
 }

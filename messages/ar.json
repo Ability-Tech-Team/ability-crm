@@ -61,7 +61,8 @@
     "settings": "الإعدادات",
     "importUnitDebts": "استيراد مديونيات الوحدات",
     "projects": "المشروعات",
-    "subProjects": "المشروعات الفرعية"
+    "subProjects": "المشروعات الفرعية",
+    "customerRelatives": "الأقارب"
   },
   "dashboard": {
     "title": "لوحة التحكم",
@@ -251,9 +252,10 @@
       "notFound": "العميل غير موجود",
       "notFoundMessage": "العميل الذي تبحث عنه غير موجود.",
       "editCustomer": "تعديل العميل",
-      "deleteCustomer": "حذف العميل",
-      "deleteCustomerTitle": "حذف هذا العميل؟",
-      "deleteCustomerMessage": "حذف {name} نهائي: لا يمكن استعادته، ولا يمكن استخدام رقمه القومي لعميل آخر."
+      "activateCustomer": "تفعيل العميل",
+      "deactivateCustomer": "إيقاف العميل",
+      "activateCustomerTitle": "تفعيل العميل",
+      "deactivateCustomerTitle": "إيقاف العميل"
     },
     "edit": {
       "title": "تعديل بيانات العميل",
@@ -264,7 +266,12 @@
       "emailPlaceholder": "أدخل البريد الإلكتروني",
       "idNumberLengthError": "يجب أن يكون رقم الهوية بين 5 و 14 حرفًا.",
       "mobileNumberFormatError": "يجب أن يكون رقم الجوال 11 رقمًا بالضبط.",
-      "emailFormatError": "يرجى إدخال بريد إلكتروني صحيح."
+      "emailFormatError": "يرجى إدخال بريد إلكتروني صحيح.",
+      "customerNameRequired": "أدخل اسم العميل.",
+      "gender": "النوع",
+      "genderNotSet": "غير مسجل",
+      "male": "ذكر",
+      "female": "أنثى"
     },
     "relativeRequests": {
       "title": "طلبات أقارب الملاك",
@@ -323,6 +330,30 @@
         "empty": "لا توجد وسائط",
         "view": "عرض"
       }
+    },
+    "relatives": {
+      "title": "الأقارب",
+      "description": "الأقارب المسجلون على وحدات المشروع. تتم إضافتهم من الاستيراد ← الأقارب؛ وهنا يمكنك تعديل صلة القرابة أو إيقاف القريب (تبقى صلة القرابة ويمكن إعادة تفعيله). تُعدَّل بيانات القريب نفسه من صفحة العميل الخاصة به.",
+      "search": "بحث",
+      "searchPlaceholder": "الاسم أو رقم الهوية أو الجوال أو رقم الوحدة",
+      "results": "الأقارب",
+      "noRelativesFound": "لا يوجد أقارب",
+      "loadError": "تعذر تحميل الأقارب. يرجى المحاولة مرة أخرى.",
+      "columns": {
+        "relative": "القريب",
+        "owner": "المالك",
+        "relation": "صلة القرابة",
+        "subProject": "المشروع الفرعي",
+        "startDate": "تاريخ البداية",
+        "endDate": "تاريخ النهاية"
+      },
+      "editRelation": "تعديل صلة القرابة",
+      "editRelationTitle": "تعديل صلة القرابة لـ {name}",
+      "relationHint": "صلة القرابة التي حددها المالك. يتم تعديل الاسم والجوال والهوية من صفحة العميل الخاصة به.",
+      "activateTitle": "إعادة تفعيل القريب",
+      "deactivateTitle": "إيقاف القريب",
+      "activateMessage": "هل تريد إعادة تفعيل {name} على الوحدة {unit}؟ سيستعيد صلاحية الوصول إلى الوحدة.",
+      "deactivateMessage": "هل تريد إيقاف {name} على الوحدة {unit}؟ سيفقد صلاحية الوصول إلى الوحدة مع الاحتفاظ بصلة القرابة لإعادة التفعيل لاحقاً."
     }
   },
   "inquiries": {
@@ -574,7 +605,8 @@
         "source": "المصدر",
         "reviewStatus": "حالة المراجعة",
         "delegateName": "اسم المندوب",
-        "delegateNid": "رقم هوية المندوب"
+        "delegateNid": "رقم هوية المندوب",
+        "rejectReason": "سبب الرفض"
       },
       "detail": {
         "title": "تفاصيل طلب الإيجار",
@@ -646,7 +678,8 @@
         "relativeMarkedForDeletion": "مُحدَّد للحذف",
         "undoDeleteRelative": "تراجع",
         "existingRelativeBadge": "موجود",
-        "newRelativeBadge": "جديد"
+        "newRelativeBadge": "جديد",
+        "rejectReasonPlaceholder": "لماذا تم رفض هذا الطلب؟ (حتى 255 حرفًا)"
       }
     },
     "create": {
@@ -1279,6 +1312,24 @@
         "signDate": "تاريخ التوقيع",
         "editSuccess": "تم تحديث الملكية."
       }
+    },
+    "edit": {
+      "editUnit": "تعديل الوحدة",
+      "editUnitTitle": "تعديل الوحدة {unit}",
+      "editUnitDescription": "لا يمكن تغيير رقم الوحدة أو المشروع الفرعي. استخدم تعيين الموقع لتغيير الموقع.",
+      "activateUnit": "تفعيل الوحدة",
+      "deactivateUnit": "إيقاف الوحدة",
+      "activateUnitTitle": "تفعيل الوحدة",
+      "deactivateUnitTitle": "إيقاف الوحدة",
+      "editDebt": "تعديل",
+      "editDebtTitle": "مديونية الوحدة {unit}",
+      "editDebtDescription": "المبلغ يحل محل مديونية الوحدة، كما يفعل صف في ملف مديونيات الوحدات.",
+      "required": "هذا الحقل مطلوب.",
+      "tooLong": "القيمة أطول من المسموح.",
+      "wholeNumber": "أدخل عدداً صحيحاً.",
+      "nonNegativeNumber": "أدخل رقماً يساوي 0 أو أكثر.",
+      "amountFormat": "أدخل مبلغاً بحد أقصى رقمين عشريين.",
+      "amountRange": "يجب أن يكون المبلغ أقل من 1,000,000,000,000."
     }
   },
   "legalEmployees": {
@@ -1792,7 +1843,9 @@
     "ownership": "نوع الملكية",
     "erpAccountCode": "كود الحساب في ERP",
     "erpCode": "الكود",
-    "erpName": "الاسم"
+    "erpName": "الاسم",
+    "allProjects": "جميع المشاريع",
+    "saving": "جارٍ الحفظ…"
   },
   "locations": {
     "title": "المواقع",
@@ -1801,7 +1854,11 @@
     "locationType": "نوع الموقع",
     "locationCode": "رمز الموقع",
     "actions": "الإجراءات",
-    "noLocations": "لا توجد مواقع"
+    "noLocations": "لا توجد مواقع",
+    "subProject": "المشروع الفرعي",
+    "allSubProjects": "جميع المشاريع الفرعية",
+    "defaultSubProject": "المشروع الفرعي الافتراضي",
+    "subProjectMoveHint": "تنتقل المواقع الفرعية التابعة له معه."
   },
   "rentalCompanies": {
     "title": "شركات التأجير",
@@ -2319,7 +2376,12 @@
     "DEFAULT_SUB_PROJECT_REQUIRED": "لا يمكن تعطيل المشروع الفرعي الافتراضي أو حذفه.",
     "SUB_PROJECT_HAS_UNITS": "لا يمكن تعطيل هذا المشروع الفرعي أو حذفه لأن به وحدات.",
     "SUB_PROJECT_HAS_CUSTOMERS": "لا يمكن تعطيل هذا المشروع الفرعي أو حذفه لأن به عملاء.",
-    "ROLE_NOT_IN_PROJECT": "الدور لا يتبع مشروع المستخدم. اختر دوراً من هذا المشروع."
+    "ROLE_NOT_IN_PROJECT": "الدور لا يتبع مشروع المستخدم. اختر دوراً من هذا المشروع.",
+    "RELATIVE_NOT_FOUND": "لم يتم العثور على القريب على هذه الوحدة.",
+    "SUB_PROJECT_HAS_LOCATIONS": "المشروع الفرعي به مواقع ولا يمكن حذفه.",
+    "LOCATION_SUB_PROJECT_MISMATCH": "يجب أن يكون الموقع في نفس المشروع الفرعي للموقع الأب.",
+    "INVALID_PARENT_LOCATION": "اختر موقعاً أباً من هذا المشروع.",
+    "WALKIN_REQUEST_NOT_FOUND": "لم يتم العثور على طلب الإيجار، أو تمت مراجعته بالفعل."
   },
   "imports": {
     "fileLabel": "ملف Excel",

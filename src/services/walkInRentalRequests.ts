@@ -324,43 +324,36 @@ export async function getWalkInRentalRequestById(
   }
 }
 
+/**
+ * `POST /rentals/walk-in-requests/:id/accept`, in the request's own project
+ * (the Super Admin's header project otherwise). The API answers only
+ * `{ message, request_id }`, so the caller reloads the request.
+ */
 export async function acceptWalkInRentalRequest(
   id: number | string,
-  reason?: string,
-): Promise<WalkInRentalRequest> {
-  const body = reason ? { reason } : {};
-
-  const response = await api.post<{
-    data?: WalkInRentalRequest;
-    result?: {
-      data?: WalkInRentalRequest;
-    };
-  }>(`/rentals/walk-in-requests/${id}/accept`, body);
-
-  return (
-    response.data.data ??
-    response.data.result?.data ??
-    ({} as WalkInRentalRequest)
+  projectId?: number,
+): Promise<void> {
+  await api.post(
+    `/rentals/walk-in-requests/${id}/accept`,
+    projectId ? { project_id: projectId } : {},
   );
 }
 
+/** The longest reject reason the API stores (`walk_in_rental_requests.reject_reason`). */
+export const REJECT_REASON_MAX_LENGTH = 255;
+
+/**
+ * `POST /rentals/walk-in-requests/:id/reject` with the required reason. The
+ * API answers only `{ message, request_id }`, so the caller reloads the request.
+ */
 export async function rejectWalkInRentalRequest(
   id: number | string,
-  reason?: string,
-): Promise<WalkInRentalRequest> {
-  const body = reason ? { reason } : {};
-
-  const response = await api.post<{
-    data?: WalkInRentalRequest;
-    result?: {
-      data?: WalkInRentalRequest;
-    };
-  }>(`/rentals/walk-in-requests/${id}/reject`, body);
-
-  return (
-    response.data.data ??
-    response.data.result?.data ??
-    ({} as WalkInRentalRequest)
-  );
+  reason: string,
+  projectId?: number,
+): Promise<void> {
+  await api.post(`/rentals/walk-in-requests/${id}/reject`, {
+    reason: reason.trim(),
+    ...(projectId ? { project_id: projectId } : {}),
+  });
 }
 

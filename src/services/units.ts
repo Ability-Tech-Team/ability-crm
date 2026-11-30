@@ -230,27 +230,32 @@ export async function getUnitById(
   return units[0] ?? null;
 }
 
+/**
+ * `POST /projects/units/update/:unit_id`. A field left out is kept; null
+ * clears an optional one. The unit number and sub-project can't change here.
+ */
 export interface UpdateUnitPayload {
   unit_id?: number;
   is_locked?: number;
   lock_reason?: string;
   is_eligible_for_rent?: number;
+  /** 0 deactivates the unit, 1 reactivates it (units are never deleted). */
   is_active?: number;
   is_broker?: number;
-  notes?: string;
-  delivery_date?: string;
-  contracting_date?: string;
+  notes?: string | null;
+  delivery_date?: string | null;
+  contracting_date?: string | null;
   project_id?: number;
   unit_specifications?: {
     unit_type_id?: number;
     location_id?: number;
-    address?: string;
+    address?: string | null;
     total_area?: number;
-    floor?: number;
-    room_no?: number;
-    path_room_no?: number;
-    living_room_no?: number;
-    balcony_no?: number;
+    floor?: number | null;
+    room_no?: number | null;
+    path_room_no?: number | null;
+    living_room_no?: number | null;
+    balcony_no?: number | null;
     is_furnished?: number;
   };
 }
@@ -426,12 +431,14 @@ export interface SavedUnitDebt {
 export async function setUnitDebt(
   unitId: number,
   debitAmount: number,
+  /** The unit's own project (the Super Admin's header project otherwise). */
+  projectId?: number,
 ): Promise<SavedUnitDebt> {
   const response = await api.post<{
     result?: { debit_amount?: unknown; debt_updated_at?: unknown } | null;
   }>(`/projects/units/debt/${unitId}`, {
     debit_amount: debitAmount,
-    ...projectScopeParam(),
+    ...projectScopeParam(projectId),
   });
   const result = response.data?.result;
   const amount = result?.debit_amount;

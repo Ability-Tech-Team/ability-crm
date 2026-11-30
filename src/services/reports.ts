@@ -159,6 +159,12 @@ export interface EndOfDayReportParams {
   from_date: string;
   to_date: string;
   department_id?: number;
+  /**
+   * The Super Admin's project filter (`useProjectFilter`): a project, or
+   * `ALL_PROJECTS_ID` (1) for every active project. Without it the header's
+   * project goes (`src/lib/projectScopeRequest.ts`).
+   */
+  project_id?: number;
 }
 
 export interface DailyInvoicesReportParams {
@@ -168,6 +174,12 @@ export interface DailyInvoicesReportParams {
   unit_number?: string;
   collected_by?: string;
   invoice_type_id?: number;
+  /**
+   * The Super Admin's project filter (`useProjectFilter`): a project, or
+   * `ALL_PROJECTS_ID` (1) for every active project. Without it the header's
+   * project goes (`src/lib/projectScopeRequest.ts`).
+   */
+  project_id?: number;
 }
 
 // ─── API calls ───────────────────────────────────────────────
@@ -182,6 +194,7 @@ export async function getEndOfDayDepartmentsReport(
       params: {
         from_date: params.from_date,
         to_date: params.to_date,
+        ...(params.project_id ? { project_id: params.project_id } : {}),
         ...(params.department_id
           ? { department_id: params.department_id }
           : {}),
@@ -225,6 +238,7 @@ export async function getDepartmentServicesReport(
       params: {
         from_date: params.from_date,
         to_date: params.to_date,
+        ...(params.project_id ? { project_id: params.project_id } : {}),
         ...(params.department_id
           ? { department_id: params.department_id }
           : {}),
@@ -276,6 +290,7 @@ export async function getDailyInvoicesReport(
       params: {
         from_date: params.from_date,
         to_date: params.to_date,
+        ...(params.project_id ? { project_id: params.project_id } : {}),
         ...(params.department_id
           ? { department_id: params.department_id }
           : {}),

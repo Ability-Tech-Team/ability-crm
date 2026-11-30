@@ -20,6 +20,8 @@ import {
   History,
   Home,
   Lock,
+  Pencil,
+  Power,
   Printer,
   Receipt,
   TicketCheck,
@@ -46,6 +48,7 @@ import {
   getUnits,
   getUnitDebitAmount,
   getPrimaryCustomer,
+  setUnitDebt,
 } from '@/src/services/units';
 import { type Customer as CustomerDetailModel } from '@/src/services/customers';
 import { useResponseMessage } from '@/src/hooks/useResponseMessage';
@@ -65,11 +68,23 @@ import type { SelectOption } from '@/src/components/ui/Select';
 import { getUnitMedia, type MediaItem } from '@/src/services/documentLibrary';
 import { downloadFile } from '@/src/lib/downloadFile';
 import OwnershipModals from './components/OwnershipModals';
+import UnitFormModal from './components/UnitFormModal';
 import { useOwnershipActions } from './hooks/useOwnershipActions';
 import {
+  createUnitDebtSchema,
+  createUnitEditSchema,
+  getUnitDebtFields,
+  getUnitEditFields,
+  type UnitDebtValues,
+  type UnitEditValues,
+} from './schema';
+import {
+  buildUnitUpdatePayload,
+  getUnitEditInitialValues,
   ownershipTargetFromCustomerUnit,
   ownershipTargetFromHistory,
 } from './utils';
+import { parseDebitAmount } from '@/src/lib/unitFields';
 
 // ── Invoice status helpers ────────────────────────────────────
 function normalizeStatus(statusName: string): string {
@@ -289,6 +304,13 @@ export default function UnitDetailPage() {
   // Assign location state
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [locationSaving, setLocationSaving] = useState(false);
+
+  // Edit, Activate/Deactivate and the debt (Units' Edit privilege, like the
+  // actions above); units are deactivated, never deleted.
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showStatusConfirm, setShowStatusConfirm] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [showDebtModal, setShowDebtModal] = useState(false);
   const { data: dropdowns } = useDropdowns();
 
   // Invoices state
@@ -878,6 +900,75 @@ export default function UnitDetailPage() {
     } finally {
       setBlockLoading(false);
       setShowBlockConfirm(false);
+    }
+  };
+
+  const unitEditSchema = useMemo(() => createUnitEditSchema(tUnits), [tUnits]);
+  const unitEditFields = useMemo(
+    () =>
+      getUnitEditFields(tUnits, {
+        unitTypes: (dropdowns?.unit_types ?? []).map((type) => ({
+          value: String(type.id),
+          label: type.name,
+        })),
+      }),
+    [dropdowns?.unit_types, tUnits],
+  );
+  const unitDebtSchema = useMemo(() => createUnitDebtSchema(tUnits), [tUnits]);
+  const unitDebtFields = useMemo(() => getUnitDebtFields(tUnits), [tUnits]);
+
+  const handleSaveEdit = async (values: UnitEditValues) => {
+    if (!unit) return;
+    const payload = buildUnitUpdatePayload(unit, values);
+    if (!payload) {
+      setShowEditModal(false);
+      return;
+    }
+    try {
+      await updateUnit(unit.id, payload);
+      showSuccess('updateSuccess');
+      setShowEditModal(false);
+      await loadUnit();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleToggleActive = async () => {
+    if (!unit) return;
+    setStatusLoading(true);
+    try {
+      const next = unit.is_active === 1 ? 0 : 1;
+      await updateUnit(unit.id, {
+        unit_id: unit.unit_id ?? unit.id,
+        project_id: unit.project_id,
+        is_active: next,
+      });
+      setUnit({ ...unit, is_active: next });
+      showSuccess('statusChangeSuccess');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setStatusLoading(false);
+      setShowStatusConfirm(false);
+    }
+  };
+
+  const handleSaveDebt = async (values: UnitDebtValues) => {
+    if (!unit) return;
+    const amount = parseDebitAmount(values.debit_amount);
+    if (amount === null) return;
+    try {
+      const saved = await setUnitDebt(unit.id, amount, unit.project_id);
+      setUnit({
+        ...unit,
+        debit_amount: saved.debitAmount ?? amount,
+        debt_updated_at: saved.debtUpdatedAt ?? unit.debt_updated_at ?? null,
+      });
+      showSuccess('updateSuccess');
+      setShowDebtModal(false);
+    } catch (err) {
+      showError(err);
     }
   };
 
@@ -1731,6 +1822,23 @@ export default function UnitDetailPage() {
             </Button>
           )}
           {canEditUnits && unit && (
+            <Button variant="secondary" onClick={() => setShowEditModal(true)}>
+              <Pencil size={16} />
+              {tUnits('edit.editUnit')}
+            </Button>
+          )}
+          {canEditUnits && unit && (
+            <Button
+              variant={unit.is_active === 1 ? 'danger' : 'success'}
+              onClick={() => setShowStatusConfirm(true)}
+            >
+              <Power size={16} />
+              {unit.is_active === 1
+                ? tUnits('edit.deactivateUnit')
+                : tUnits('edit.activateUnit')}
+            </Button>
+          )}
+          {canEditUnits && unit && (
             <Button
               variant={unit.is_eligible_for_rent === 1 ? 'danger' : 'success'}
               onClick={() => setShowRentConfirm(true)}
@@ -2116,6 +2224,19 @@ export default function UnitDetailPage() {
               debitAmount: t('debitAmount'),
               updatedAt: t('debtUpdatedAt'),
             }}
+            action={
+              canEditUnits ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onClick={() => setShowDebtModal(true)}
+                >
+                  <Pencil size={14} />
+                  {tUnits('edit.editDebt')}
+                </Button>
+              ) : undefined
+            }
           />
 
           {canReadInvoices && (
@@ -2292,6 +2413,62 @@ export default function UnitDetailPage() {
             : '',
         }}
       />
+      {unit && (
+        <ConfirmModal
+          open={showStatusConfirm}
+          title={
+            unit.is_active === 1
+              ? tUnits('edit.deactivateUnitTitle')
+              : tUnits('edit.activateUnitTitle')
+          }
+          message={
+            unit.is_active === 1
+              ? tForm('deactivateConfirm', { name: unit.unit_number })
+              : tForm('activateConfirm', { name: unit.unit_number })
+          }
+          confirmLabel={
+            unit.is_active === 1 ? tForm('deactivate') : tForm('activate')
+          }
+          cancelLabel={t('cancel')}
+          confirmVariant={unit.is_active === 1 ? 'danger' : 'success'}
+          isLoading={statusLoading}
+          loadingLabel={t('processing')}
+          onConfirm={() => void handleToggleActive()}
+          onCancel={() => setShowStatusConfirm(false)}
+        />
+      )}
+
+      {unit && showEditModal && (
+        <UnitFormModal
+          open
+          title={tUnits('edit.editUnitTitle', { unit: unit.unit_number })}
+          description={tUnits('edit.editUnitDescription')}
+          fields={unitEditFields}
+          schema={unitEditSchema}
+          initialValues={getUnitEditInitialValues(unit)}
+          onSubmit={handleSaveEdit}
+          onCancel={() => setShowEditModal(false)}
+        />
+      )}
+
+      {unit && showDebtModal && (
+        <UnitFormModal
+          open
+          title={tUnits('edit.editDebtTitle', { unit: unit.unit_number })}
+          description={tUnits('edit.editDebtDescription')}
+          fields={unitDebtFields}
+          schema={unitDebtSchema}
+          initialValues={{
+            debit_amount:
+              getUnitDebitAmount(unit) === null
+                ? ''
+                : String(getUnitDebitAmount(unit)),
+          }}
+          onSubmit={handleSaveDebt}
+          onCancel={() => setShowDebtModal(false)}
+        />
+      )}
+
       <OwnershipModals
         endTarget={ownership.endTarget}
         editTarget={ownership.editTarget}

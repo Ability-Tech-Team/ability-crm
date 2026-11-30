@@ -79,6 +79,38 @@ describe('canAccessAppPath', () => {
     expect(canAccessAppPath('/imports/unit-debts', buildCurrentUserPrivilegeIndexes([]))).toBe(false);
   });
 
+  it('opens Customers → Relatives for whoever can search customers, ahead of the customer detail rule', () => {
+    const customers = (privileges: { id: number; name: string; status: number }[]) =>
+      buildCurrentUserPrivilegeIndexes([
+        {
+          id: 8,
+          menuName: 'Customers',
+          menuitems: [
+            { id: 56, name: 'Search Customer', href: '/customers/search', privileges },
+          ],
+        },
+      ]);
+    // Export alone: not a detail page's read, but enough for the relatives list.
+    const exportOnly = customers([active(PRIVILEGE_IDS.EXPORT, 'Export')]);
+    expect(canAccessAppPath('/customers/relatives', exportOnly)).toBe(true);
+    expect(canAccessAppPath('/ar/customers/relatives', exportOnly)).toBe(true);
+    expect(canAccessAppPath('/customers/12', exportOnly)).toBe(false);
+    expect(canAccessAppPath('/customers/relatives', indexes)).toBe(false);
+
+    // Relative Requests follows its own grant, not the customer detail's.
+    const requestsOnly = buildCurrentUserPrivilegeIndexes([
+      {
+        id: 8,
+        menuName: 'Customers',
+        menuitems: [
+          { id: 130, name: 'Relative Requests', href: '/customers/relative-requests', privileges: [active(53, 'Accept')] },
+        ],
+      },
+    ]);
+    expect(canAccessAppPath('/customers/relative-requests', requestsOnly)).toBe(true);
+    expect(canAccessAppPath('/customers/relatives', requestsOnly)).toBe(false);
+  });
+
   it('opens the logs search the role has', () => {
     expect(canAccessAppPath('/logs/search', indexes)).toBe(true);
     expect(canAccessAppPath('/ar/logs/search', indexes)).toBe(true);
@@ -119,6 +151,7 @@ describe('canAccessAppPath', () => {
 describe('buildSidebarMenu', () => {
   const labels = {
     importUnitDebts: 'Import Unit Debts',
+    customerRelatives: 'Relatives',
     projects: 'Projects',
     subProjects: 'Sub-projects',
   };
@@ -178,6 +211,37 @@ describe('buildSidebarMenu', () => {
       ...(item.subItems?.map((sub) => sub.href) ?? []),
     ]);
     expect(hrefs).not.toContain('/imports/unit-debts');
+  });
+
+  it('adds Relatives right after Search Customer, once', () => {
+    const customersMenu = (extra: { id: number; name: string; href: string }[] = []) =>
+      buildSidebarMenu(
+        [
+          {
+            id: 8,
+            menuName: 'Customers',
+            menuitems: [
+              { id: 56, name: 'Search Customer', href: '/customers/search', privileges: [active(PRIVILEGE_IDS.READ, 'Read')] },
+              { id: 130, name: 'Relative Requests', href: '/customers/relative-requests', privileges: [active(PRIVILEGE_IDS.READ, 'Read')] },
+              ...extra.map((item) => ({ ...item, privileges: [active(PRIVILEGE_IDS.READ, 'Read')] })),
+            ],
+          },
+        ],
+        labels,
+      )[0].subItems?.map((sub) => sub.href);
+    expect(customersMenu()).toEqual([
+      '/customers/search',
+      '/customers/relatives',
+      '/customers/relative-requests',
+    ]);
+    expect(customersMenu([{ id: 200, name: 'Relatives', href: '/customers/relatives' }])).toEqual([
+      '/customers/search',
+      '/customers/relative-requests',
+      '/customers/relatives',
+    ]);
+    // Without Search Customer, no Relatives.
+    const hrefs = items.flatMap((item) => [item.href, ...(item.subItems?.map((sub) => sub.href) ?? [])]);
+    expect(hrefs).not.toContain('/customers/relatives');
   });
 
   it('adds Projects and Sub-projects to the Definitions menu for the Super Admin only', () => {

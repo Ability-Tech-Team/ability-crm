@@ -26,6 +26,8 @@ export type ModalField = {
   /** For text fields: the longest value the API accepts. */
   maxLength?: number;
   disabled?: boolean;
+  /** A short note shown under the field. */
+  hint?: string;
   /** For select-type fields */
   options?: SelectOption[];
   searchable?: boolean;
@@ -157,6 +159,90 @@ function AddEntryModalContent({
     }
   };
 
+  const renderField = (field: ModalField) => {
+    if (field.type === 'select' && field.options) {
+      return (
+        <Select
+          key={field.name}
+          label={getFieldLabel(field)}
+          name={field.name}
+          options={field.options}
+          placeholder={field.placeholder ?? field.label}
+          value={values[field.name] ?? ''}
+          onChange={(e) => handleChange(field.name, e.target.value)}
+          required={field.required}
+          disabled={field.disabled}
+          errors={errors[field.name]}
+          searchable={field.searchable ?? true}
+        />
+      );
+    }
+
+    if (field.type === 'checkbox') {
+      return (
+        <label
+          key={field.name}
+          className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700"
+        >
+          <input
+            type="checkbox"
+            checked={values[field.name] === '1'}
+            onChange={(e) =>
+              handleChange(field.name, e.target.checked ? '1' : '0')
+            }
+            className="h-4 w-4 accent-sky-500"
+          />
+          <span>{getFieldLabel(field)}</span>
+        </label>
+      );
+    }
+
+    if (field.type === 'textarea') {
+      return (
+        <div key={field.name} className="flex flex-col gap-1">
+          <label className="text-sm font-medium text-gray-700">
+            {getFieldLabel(field)}
+          </label>
+          <textarea
+            name={field.name}
+            dir="auto"
+            rows={4}
+            placeholder={field.placeholder ?? field.label}
+            value={values[field.name] ?? ''}
+            onChange={(e) => handleChange(field.name, e.target.value)}
+            maxLength={field.maxLength}
+            disabled={field.disabled}
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm transition-all duration-200 hover:border-gray-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20 [unicode-bidi:plaintext]"
+          />
+          {errors[field.name]?.length ? (
+            <p className="text-sm text-red-600">
+              {errors[field.name]?.[0]}
+            </p>
+          ) : null}
+        </div>
+      );
+    }
+
+    return (
+      <Input
+        key={field.name}
+        label={getFieldLabel(field)}
+        name={field.name}
+        type={field.type ?? 'text'}
+        placeholder={field.placeholder ?? field.label}
+        value={values[field.name] ?? ''}
+        onChange={(e) => handleChange(field.name, e.target.value)}
+        required={field.required}
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        maxLength={field.maxLength}
+        disabled={field.disabled}
+        errors={errors[field.name]}
+      />
+    );
+  };
+
   return (
     <div
       ref={overlayRef}
@@ -181,83 +267,13 @@ function AddEntryModalContent({
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {fields.map((field) => {
-            if (field.type === 'select' && field.options) {
-              return (
-                <Select
-                  key={field.name}
-                  label={getFieldLabel(field)}
-                  name={field.name}
-                  options={field.options}
-                  placeholder={field.placeholder ?? field.label}
-                  value={values[field.name] ?? ''}
-                  onChange={(e) => handleChange(field.name, e.target.value)}
-                  required={field.required}
-                  errors={errors[field.name]}
-                  searchable={field.searchable ?? true}
-                />
-              );
-            }
-
-            if (field.type === 'checkbox') {
-              return (
-                <label
-                  key={field.name}
-                  className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700"
-                >
-                  <input
-                    type="checkbox"
-                    checked={values[field.name] === '1'}
-                    onChange={(e) =>
-                      handleChange(field.name, e.target.checked ? '1' : '0')
-                    }
-                    className="h-4 w-4 accent-sky-500"
-                  />
-                  <span>{getFieldLabel(field)}</span>
-                </label>
-              );
-            }
-
-            if (field.type === 'textarea') {
-              return (
-                <div key={field.name} className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-gray-700">
-                    {getFieldLabel(field)}
-                  </label>
-                  <textarea
-                    name={field.name}
-                    dir="auto"
-                    rows={4}
-                    placeholder={field.placeholder ?? field.label}
-                    value={values[field.name] ?? ''}
-                    onChange={(e) => handleChange(field.name, e.target.value)}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm transition-all duration-200 hover:border-gray-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/20 [unicode-bidi:plaintext]"
-                  />
-                  {errors[field.name]?.length ? (
-                    <p className="text-sm text-red-600">
-                      {errors[field.name]?.[0]}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            }
-
+            const control = renderField(field);
+            if (!field.hint) return control;
             return (
-              <Input
-                key={field.name}
-                label={getFieldLabel(field)}
-                name={field.name}
-                type={field.type ?? 'text'}
-                placeholder={field.placeholder ?? field.label}
-                value={values[field.name] ?? ''}
-                onChange={(e) => handleChange(field.name, e.target.value)}
-                required={field.required}
-                min={field.min}
-                max={field.max}
-                step={field.step}
-                maxLength={field.maxLength}
-                disabled={field.disabled}
-                errors={errors[field.name]}
-              />
+              <div key={field.name} className="flex flex-col gap-1">
+                {control}
+                <p className="text-xs text-slate-500">{field.hint}</p>
+              </div>
             );
           })}
 

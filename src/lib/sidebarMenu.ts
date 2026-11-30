@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
+  CUSTOMER_RELATIVES_HREF,
   hasActivePrivileges,
   normalizeAppPathname,
   SUPER_ADMIN_HREFS,
@@ -113,6 +114,7 @@ const isShownOnMenu = (
 /** Labels for the screens the menu adds itself, in the current language. */
 export type SidebarLabels = {
   importUnitDebts: string;
+  customerRelatives: string;
   projects: string;
   subProjects: string;
 };
@@ -129,6 +131,9 @@ type ShownItem = { key: string; name: string; href: string };
  * - Import Unit Debts needs no grant of its own
  *   (`UNIT_DEBTS_IMPORT_ACCESS_HREFS`), so the menu holding another import
  *   sheet screen gets it, before Import History, when the role lacks the item.
+ * - Customers → Relatives needs no grant of its own
+ *   (`CUSTOMER_RELATIVES_ACCESS_HREFS`), so the menu holding Search Customer
+ *   gets it, right after that screen, when the role lacks the item.
  * - For the Super Admin, the menu holding the definitions gets Projects and
  *   Sub-projects (`SUPER_ADMIN_HREFS`), which the permission tree has no
  *   items for.
@@ -156,6 +161,17 @@ const shownItems = (
       (item) => normalizeAppPathname(item.href) === '/imports/history',
     );
     items.splice(historyAt === -1 ? items.length : historyAt, 0, unitDebts);
+  }
+
+  if (!hrefs.has(CUSTOMER_RELATIVES_HREF) && hrefs.has('/customers/search')) {
+    const searchAt = items.findIndex(
+      (item) => normalizeAppPathname(item.href) === '/customers/search',
+    );
+    items.splice(searchAt + 1, 0, {
+      key: 'customer-relatives',
+      name: labels.customerRelatives,
+      href: CUSTOMER_RELATIVES_HREF,
+    });
   }
 
   const holdsDefinitions = [...hrefs].some((href) =>

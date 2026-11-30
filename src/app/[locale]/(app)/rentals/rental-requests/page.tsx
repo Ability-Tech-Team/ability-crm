@@ -399,6 +399,23 @@ export default function RentalRequestsPage() {
         </span>
       ),
     },
+    {
+      id: 'reject_reason',
+      label: t('rentalRequests.columns.rejectReason'),
+      accessorKey: 'reject_reason',
+      cell: (row) =>
+        row.reject_reason ? (
+          <span
+            className="block max-w-64 truncate"
+            title={row.reject_reason}
+            dir="auto"
+          >
+            {row.reject_reason}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
   ];
 
   if (!privileges.canAccess) {

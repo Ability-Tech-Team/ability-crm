@@ -37,6 +37,7 @@ import {
   acceptWalkInRentalRequest,
   getWalkInRentalRequestById,
   rejectWalkInRentalRequest,
+  REJECT_REASON_MAX_LENGTH,
   type WalkInRentalRequest,
 } from '@/src/services/walkInRentalRequests';
 import { getSourceLabelKey, WALK_IN_SOURCE } from '../utils';
@@ -258,12 +259,16 @@ export default function WalkInRentalRequestDetailPage() {
         label: t('rentalRequests.detail.rejectReason'),
         type: 'textarea',
         required: true,
+        maxLength: REJECT_REASON_MAX_LENGTH,
+        placeholder: t('rentalRequests.detail.rejectReasonPlaceholder'),
       },
     ],
     [t],
   );
 
-  const canReview = request?.rental_status_id === 1;
+  // The API accepts or rejects a Pending (1) or Unit Reserved (4) request.
+  const canReview =
+    request?.rental_status_id === 1 || request?.rental_status_id === 4;
 
   // Filter media by person
   const tenantMedia = useMemo(
@@ -298,10 +303,11 @@ export default function WalkInRentalRequestDetailPage() {
     setIsSavingAction(true);
 
     try {
-      const nextRequest = await acceptWalkInRentalRequest(request.id);
-      setRequest(nextRequest);
+      await acceptWalkInRentalRequest(request.id, request.project_id);
       setShowAcceptModal(false);
       toast.success(t('rentalRequests.detail.acceptSuccess'));
+      // The API answers only the request's id: show its new state.
+      await loadRequest();
     } catch (error) {
       showError(error);
     } finally {
@@ -317,13 +323,15 @@ export default function WalkInRentalRequestDetailPage() {
     setIsSavingAction(true);
 
     try {
-      const nextRequest = await rejectWalkInRentalRequest(
+      await rejectWalkInRentalRequest(
         request.id,
-        values.reason || undefined,
+        values.reason ?? '',
+        request.project_id,
       );
-      setRequest(nextRequest);
       setShowRejectModal(false);
       toast.success(t('rentalRequests.detail.rejectSuccess'));
+      // The API answers only the request's id: show the reason it now has.
+      await loadRequest();
     } catch (error) {
       showError(error);
     } finally {

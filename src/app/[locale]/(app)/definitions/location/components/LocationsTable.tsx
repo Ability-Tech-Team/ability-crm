@@ -27,6 +27,8 @@ type LocationsTableProps = {
   onEdit: (row: FlatLocationRow, parentId: number | null) => void;
   onDelete: (row: FlatLocationRow) => void;
   onToggleStatus: (row: FlatLocationRow) => void;
+  /** A root's sub-project, by name; a sub-location is in its parent's. */
+  subProjectLabel: (subProjectId: number | null | undefined) => string;
 };
 
 export default function LocationsTable({
@@ -44,6 +46,7 @@ export default function LocationsTable({
   onEdit,
   onDelete,
   onToggleStatus,
+  subProjectLabel,
 }: LocationsTableProps) {
   const canManageActions = canAdd || canEdit || canDelete;
 
@@ -98,6 +101,16 @@ export default function LocationsTable({
             </span>
           </div>
         ),
+      },
+      {
+        id: 'sub_project',
+        label: tLoc('subProject'),
+        cell: (row) =>
+          row._isChild ? null : (
+            <span className="text-sm text-slate-600">
+              {subProjectLabel(row.sub_project_id)}
+            </span>
+          ),
       },
       ...(canManageActions
         ? [
@@ -161,6 +174,7 @@ export default function LocationsTable({
       onEdit,
       onToggleExpand,
       onToggleStatus,
+      subProjectLabel,
       tForm,
       tLoc,
     ],

@@ -18,7 +18,11 @@ import { isNotFoundError } from '@/src/lib/apiErrors';
 import { runAfterCommit } from '@/src/lib/runAfterCommit';
 
 
-export function useLocationPage() {
+/**
+ * The location tree of the project, or of one sub-project (`subProjectId`):
+ * a tree sits in one sub-project, its root naming it.
+ */
+export function useLocationPage(subProjectId?: number) {
   const { refreshDropdowns } = useDropdowns();
   const { success: showSuccess, error: showError } = useResponseMessage();
   const [locations, setLocations] = useState<LocationDropdownOption[]>([]);
@@ -55,7 +59,7 @@ export function useLocationPage() {
 
     try {
       const [locationsData, locationTypesData] = await Promise.all([
-        getAllLocations(),
+        getAllLocations({ sub_project_id: subProjectId }),
         getAllLocationTypes(),
       ]);
 
@@ -76,7 +80,7 @@ export function useLocationPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [showError]);
+  }, [showError, subProjectId]);
 
   useEffect(() => {
     const cancel = runAfterCommit(() => {
@@ -105,7 +109,7 @@ export function useLocationPage() {
 
       try {
         const results = await searchLocations(
-          { name: trimmed },
+          { name: trimmed, sub_project_id: subProjectId },
           controller.signal,
         );
         setSearchResults(results as LocationDropdownOption[]);
@@ -124,7 +128,7 @@ export function useLocationPage() {
         setIsSearching(false);
       }
     },
-    [showError],
+    [showError, subProjectId],
   );
 
   const handleSearch = useCallback(async () => {
@@ -206,7 +210,10 @@ export function useLocationPage() {
       setSaving(true);
 
       try {
-        const payload = buildLocationPayload(values);
+        const isRoot = editTarget
+          ? editTarget.parent_location_id == null
+          : parentForNew == null;
+        const payload = buildLocationPayload(values, { isRoot });
 
         if (editTarget) {
           await updateLocation(editTarget.id, {

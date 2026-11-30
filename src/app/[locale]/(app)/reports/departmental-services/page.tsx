@@ -14,6 +14,8 @@ import ReportPrintTable, {
   PrintColumn,
 } from '@/src/components/ReportPrintTable';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
+import { useProjectFilter } from '@/src/hooks/useProjectFilter';
+import { projectFilterParam } from '@/src/lib/projectFilter';
 import {
   getDepartmentServicesReport,
   type DepartmentServiceRow,
@@ -24,6 +26,7 @@ const searchSchema = z.object({
   from_date: z.string().min(1),
   to_date: z.string().min(1),
   department_id: z.string().optional(),
+  project_id: z.string().optional(),
 });
 
 type SearchFormData = z.infer<typeof searchSchema>;
@@ -32,6 +35,7 @@ export default function DepartmentalServicesReportPage() {
   const t = useTranslations('reports');
   const tForm = useTranslations('form');
   const { data: dropdowns } = useDropdowns();
+  const projectFilter = useProjectFilter({ allProjects: true });
   const reportPrivileges = useRoutePrivileges('/reports/departmental-services');
   const canReadReport = reportPrivileges.canAccess;
 
@@ -74,6 +78,7 @@ export default function DepartmentalServicesReportPage() {
             department_id: params.department_id
               ? Number(params.department_id)
               : undefined,
+            project_id: projectFilterParam(params.project_id),
           },
           controller.signal,
         );
@@ -113,6 +118,7 @@ export default function DepartmentalServicesReportPage() {
   }, []);
 
   const fields: FieldConfig[] = [
+    ...projectFilter.fields,
     {
       name: 'from_date',
       label: tForm('dateFrom'),
@@ -211,7 +217,12 @@ export default function DepartmentalServicesReportPage() {
         title={t('departmentalServices.title')}
         fields={fields}
         buttons={buttons}
-        initialValues={{ from_date: '', to_date: '', department_id: '' }}
+        initialValues={{
+          from_date: '',
+          to_date: '',
+          department_id: '',
+          project_id: projectFilter.initialValue,
+        }}
         validationSchema={searchSchema}
         onSubmit={handleSubmit}
         onReset={handleReset}
@@ -280,13 +291,14 @@ export default function DepartmentalServicesReportPage() {
               persistKey="report-dept-services-columns"
               showColumnToggle
               exportEnabled={canReadReport}
-              exportEndpoint="/invoices/reports/end-day/department-services"
+              exportEndpoint="/orders/invoices/reports/end-day/department-services"
               exportParams={{
                 from_date: lastSearch?.from_date,
                 to_date: lastSearch?.to_date,
                 department_id: lastSearch?.department_id
                   ? Number(lastSearch.department_id)
                   : undefined,
+                project_id: projectFilterParam(lastSearch?.project_id),
               }}
               exportFileName="departmental-services-report"
             />

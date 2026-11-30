@@ -37,9 +37,9 @@ import {
   type CustomerUnit,
   type CustomerCar,
 } from '@/src/services/customers';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Power } from 'lucide-react';
 import ConfirmModal from '@/src/components/ui/ConfirmModal';
-import { deleteCustomer } from '@/src/services/customers';
+import { updateCustomer } from '@/src/services/customers';
 import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
 import { useSelectedUnitStore } from '@/src/store/useSelectedUnitStore';
 import { type Unit as UnitDetailModel } from '@/src/services/units';
@@ -97,12 +97,10 @@ export default function CustomerDetailPage() {
   const tCustomers = useTranslations('customers');
   const tUnits = useTranslations('units');
   const tForm = useTranslations('form');
-  const customerPrivileges = useRoutePrivileges('/customers/search');
-  const canDeleteCustomer = customerPrivileges.hasPrivilege(
-    PRIVILEGE_IDS.DELETE,
-  );
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  // Deactivating replaces deleting (the user's decision, 2026-11-30); like
+  // Edit, it is open to whoever can open the customer.
+  const [showStatusConfirm, setShowStatusConfirm] = useState(false);
+  const [isChangingStatus, setIsChangingStatus] = useState(false);
   const unitPrivileges = useRoutePrivileges('/units/search');
   const canReadUnits = unitPrivileges.hasAnyPrivilege([
     PRIVILEGE_IDS.READ,
@@ -665,16 +663,16 @@ export default function CustomerDetailPage() {
             <Pencil size={16} className="mr-1.5" />
             {t('editCustomer')}
           </Button>
-          {canDeleteCustomer && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setShowDeleteConfirm(true)}
-            >
-              <Trash2 size={16} className="mr-1.5" />
-              {t('deleteCustomer')}
-            </Button>
-          )}
+          <Button
+            variant={customer.is_active === 1 ? 'danger' : 'success'}
+            size="sm"
+            onClick={() => setShowStatusConfirm(true)}
+          >
+            <Power size={16} className="mr-1.5" />
+            {customer.is_active === 1
+              ? t('deactivateCustomer')
+              : t('activateCustomer')}
+          </Button>
           {canReadDocuments && (
             <Button
               variant={showDocuments ? 'primary' : 'secondary'}
@@ -1129,25 +1127,38 @@ export default function CustomerDetailPage() {
       />
 
       <ConfirmModal
-        open={showDeleteConfirm}
-        title={t('deleteCustomerTitle')}
-        message={t('deleteCustomerMessage', { name: customer.customer_name })}
-        confirmLabel={t('deleteCustomer')}
+        open={showStatusConfirm}
+        title={
+          customer.is_active === 1
+            ? t('deactivateCustomerTitle')
+            : t('activateCustomerTitle')
+        }
+        message={
+          customer.is_active === 1
+            ? tForm('deactivateConfirm', { name: customer.customer_name })
+            : tForm('activateConfirm', { name: customer.customer_name })
+        }
+        confirmLabel={
+          customer.is_active === 1 ? tForm('deactivate') : tForm('activate')
+        }
         cancelLabel={tForm('cancel')}
-        confirmVariant="danger"
-        isLoading={isDeleting}
-        onCancel={() => setShowDeleteConfirm(false)}
+        confirmVariant={customer.is_active === 1 ? 'danger' : 'success'}
+        isLoading={isChangingStatus}
+        onCancel={() => setShowStatusConfirm(false)}
         onConfirm={async () => {
-          setIsDeleting(true);
+          setIsChangingStatus(true);
           try {
-            await deleteCustomer(customer.id);
-            showSuccess('deleteSuccess');
-            router.push('/customers/search');
+            await updateCustomer(customer.id, {
+              is_active: customer.is_active === 1 ? 0 : 1,
+            });
+            showSuccess('statusChangeSuccess');
+            setShowStatusConfirm(false);
+            void loadCustomer();
           } catch (err) {
             showError(err);
-            setShowDeleteConfirm(false);
+            setShowStatusConfirm(false);
           } finally {
-            setIsDeleting(false);
+            setIsChangingStatus(false);
           }
         }}
       />

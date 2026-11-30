@@ -13,7 +13,9 @@ import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
 import { useResponseMessage } from '@/src/hooks/useResponseMessage';
 import { useProjectFilter } from '@/src/hooks/useProjectFilter';
 import { projectFilterParam } from '@/src/lib/projectFilter';
-import { getUnits, type Unit } from '@/src/services/units';
+import { getUnits, updateUnit, type Unit } from '@/src/services/units';
+import ConfirmModal from '@/src/components/ui/ConfirmModal';
+import ToggleSwitch from '@/src/components/ui/ToggleSwitch';
 import { useSelectedUnitStore } from '@/src/store/useSelectedUnitStore';
 
 const LIMIT = 10;
@@ -39,7 +41,7 @@ export default function UnitsSearch() {
   const projectFilter = useProjectFilter();
   const { data: dropdowns } = useDropdowns();
   const router = useRouter();
-  const { error: showError } = useResponseMessage();
+  const { success: showSuccess, error: showError } = useResponseMessage();
   const setSelectedUnit = useSelectedUnitStore((s) => s.setUnit);
   const unitPrivileges = useRoutePrivileges('/units/search');
   const canReadUnits = unitPrivileges.hasAnyPrivilege([
@@ -47,6 +49,10 @@ export default function UnitsSearch() {
     PRIVILEGE_IDS.READ_ALL,
   ]);
   const canExportUnits = unitPrivileges.hasPrivilege(PRIVILEGE_IDS.EXPORT);
+  // Units are deactivated, never deleted; the unit page's Edit privilege.
+  const canEditUnits = unitPrivileges.hasPrivilege(PRIVILEGE_IDS.EDIT);
+  const [statusTarget, setStatusTarget] = useState<Unit | null>(null);
+  const [isChangingStatus, setIsChangingStatus] = useState(false);
 
   const [units, setUnits] = useState<Unit[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -355,17 +361,30 @@ export default function UnitsSearch() {
     {
       id: 'is_active',
       label: t('columns.isActive'),
-      cell: (row) => (
-        <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            row.is_active === 1
-              ? 'bg-green-100 text-green-700'
-              : 'bg-red-100 text-red-700'
-          }`}
-        >
-          {row.is_active === 1 ? t('yes') : t('no')}
-        </span>
-      ),
+      cell: (row) =>
+        canEditUnits ? (
+          // The row opens the unit: the switch keeps its own click.
+          <span
+            className="inline-flex"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <ToggleSwitch
+              checked={row.is_active === 1}
+              onChange={() => setStatusTarget(row)}
+              disabled={isChangingStatus}
+            />
+          </span>
+        ) : (
+          <span
+            className={`px-2 py-1 rounded-full text-xs font-medium ${
+              row.is_active === 1
+                ? 'bg-green-100 text-green-700'
+                : 'bg-red-100 text-red-700'
+            }`}
+          >
+            {row.is_active === 1 ? t('yes') : t('no')}
+          </span>
+        ),
     },
     {
       id: 'is_eligible_for_rent',
@@ -440,6 +459,26 @@ export default function UnitsSearch() {
     },
   ];
 
+  const confirmStatusChange = async () => {
+    if (!statusTarget || !searchParams) return;
+    setIsChangingStatus(true);
+    try {
+      await updateUnit(statusTarget.id, {
+        unit_id: statusTarget.unit_id ?? statusTarget.id,
+        project_id: statusTarget.project_id,
+        is_active: statusTarget.is_active === 1 ? 0 : 1,
+      });
+      showSuccess('statusChangeSuccess');
+      setStatusTarget(null);
+      await fetchUnits(searchParams, currentPage, pageSize);
+    } catch (err) {
+      showError(err);
+      setStatusTarget(null);
+    } finally {
+      setIsChangingStatus(false);
+    }
+  };
+
   return (
     <div className="p-6 flex flex-col gap-6">
       <Form
@@ -501,6 +540,28 @@ export default function UnitsSearch() {
           />
         </MainBox>
       )}
+
+      <ConfirmModal
+        open={statusTarget !== null}
+        title={
+          statusTarget?.is_active === 1
+            ? t('edit.deactivateUnitTitle')
+            : t('edit.activateUnitTitle')
+        }
+        message={
+          statusTarget?.is_active === 1
+            ? tForm('deactivateConfirm', { name: statusTarget?.unit_number ?? '' })
+            : tForm('activateConfirm', { name: statusTarget?.unit_number ?? '' })
+        }
+        confirmLabel={
+          statusTarget?.is_active === 1 ? tForm('deactivate') : tForm('activate')
+        }
+        cancelLabel={tForm('cancel')}
+        confirmVariant={statusTarget?.is_active === 1 ? 'danger' : 'success'}
+        isLoading={isChangingStatus}
+        onCancel={() => setStatusTarget(null)}
+        onConfirm={() => void confirmStatusChange()}
+      />
     </div>
   );
 }

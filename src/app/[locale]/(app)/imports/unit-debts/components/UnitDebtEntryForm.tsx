@@ -6,7 +6,7 @@ import EgpSign from '@/src/components/EgpSign';
 import Form from '@/src/components/Form';
 import SectionHeader from '@/src/components/SectionHeader';
 import EntryNotice from '../../_shared/components/EntryNotice';
-import { useSubProjectOptions } from '../../_shared/hooks/useSubProjectOptions';
+import { useSubProjectOptions } from '@/src/hooks/useSubProjectOptions';
 import { subProjectCodeOptions } from '../../_shared/utils';
 import { useUnitDebtEntry } from '../hooks/useUnitDebtEntry';
 import { createUnitDebtEntrySchema, getUnitDebtEntryFields } from '../schema';

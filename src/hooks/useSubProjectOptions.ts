@@ -9,9 +9,10 @@ import { useProjectScopeStore } from '@/src/store/useProjectScopeStore';
 import type { SubProjectOption } from '@/src/types/dropdowns';
 
 /**
- * The sub-projects the entry forms offer, in the project the import goes to.
+ * The active sub-projects of the project being worked in: the Imports entry
+ * forms offer them, and the Locations definitions place a location in one.
  * `all-dropdowns` lists only the sign-in project's, so for the Super Admin,
- * who imports into the project chosen in the header, they come from
+ * who works in the project chosen in the header, they come from
  * `GET /sub-projects` (active ones).
  */
 export function useSubProjectOptions(): SubProjectOption[] | undefined {

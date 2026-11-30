@@ -129,6 +129,20 @@ export const UNIT_DEBTS_IMPORT_ACCESS_HREFS = [
   '/imports/relatives',
 ];
 
+export const CUSTOMER_RELATIVES_HREF = '/customers/relatives';
+
+/**
+ * Customers → Relatives needs no grant of its own (the user's decision,
+ * 2026-11-30): whoever can open Search Customer opens it, and the sidebar
+ * lists it for them. Its API routes check no privilege; its relation edit
+ * and Activate/Deactivate switch are open to whoever opens it, as the
+ * customer's Edit is.
+ */
+export const CUSTOMER_RELATIVES_ACCESS_HREFS = [
+  CUSTOMER_RELATIVES_HREF,
+  '/customers/search',
+];
+
 export const APP_ROUTE_ACCESS_RULES: AppRouteAccessRule[] = [
   // Bare `/dashboard` server-redirects to a sub-tab; allow it whenever the
   // user has access to ANY of the new dashboard menu items.
@@ -224,14 +238,19 @@ export const APP_ROUTE_ACCESS_RULES: AppRouteAccessRule[] = [
     requiredPrivileges: DETAIL_READ_PRIVILEGES,
   },
   { pattern: '/customers/search', allowedHrefs: ['/customers/search'] },
+  // The first matching rule wins: these screens come before /customers/[id].
+  {
+    pattern: '/customers/relative-requests',
+    allowedHrefs: ['/customers/relative-requests'],
+  },
+  {
+    pattern: CUSTOMER_RELATIVES_HREF,
+    allowedHrefs: CUSTOMER_RELATIVES_ACCESS_HREFS,
+  },
   {
     pattern: '/customers/[id]',
     allowedHrefs: ['/customers/search'],
     requiredPrivileges: DETAIL_READ_PRIVILEGES,
-  },
-  {
-    pattern: '/customers/relative-requests',
-    allowedHrefs: ['/customers/relative-requests'],
   },
   { pattern: '/inquiries/add', allowedHrefs: ['/inquiries/add'] },
   { pattern: '/inquiries/search', allowedHrefs: ['/inquiries/search'] },

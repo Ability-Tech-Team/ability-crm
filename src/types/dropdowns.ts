@@ -23,8 +23,10 @@ export type LocationDropdownOption = {
   ar_name?: string;
   is_active?: number | null;
   location_type_id?: number | null;
-  location_code?: string;
+  location_code?: string | null;
   parent_location_id: number | null;
+  /** The location's sub-project; null for one stored before locations had one (the default sub-project's). */
+  sub_project_id?: number | null;
   children: LocationDropdownOption[];
 };
 

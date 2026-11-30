@@ -7,7 +7,7 @@ import Form from '@/src/components/Form';
 import SectionHeader from '@/src/components/SectionHeader';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
 import EntryNotice from '../../_shared/components/EntryNotice';
-import { useSubProjectOptions } from '../../_shared/hooks/useSubProjectOptions';
+import { useSubProjectOptions } from '@/src/hooks/useSubProjectOptions';
 import {
   ID_TYPE_NATIONAL_ID,
   ID_TYPE_PASSPORT,

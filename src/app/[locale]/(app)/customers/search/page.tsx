@@ -8,7 +8,14 @@ import Form, { FieldConfig, ButtonConfig } from '@/src/components/Form';
 import DataTable, { ColumnDef } from '@/src/components/ui/DataTable';
 import { useRoutePrivileges } from '@/src/hooks/useCurrentUserPrivileges';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
-import { getCustomers, type Customer } from '@/src/services/customers';
+import {
+  getCustomers,
+  updateCustomer,
+  type Customer,
+} from '@/src/services/customers';
+import ConfirmModal from '@/src/components/ui/ConfirmModal';
+import ToggleSwitch from '@/src/components/ui/ToggleSwitch';
+import { useResponseMessage } from '@/src/hooks/useResponseMessage';
 import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
 import MainBox from '@/src/components/ui/MainBox';
 import { useSelectedCustomerStore } from '@/src/store/useSelectedCustomerStore';
@@ -52,6 +59,7 @@ export default function CustomersSearch() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(LIMIT);
   const [searchParams, setSearchParams] = useState<{
+    project_id?: number;
     customer_name?: string;
     customer_code?: string;
     id_number?: string;
@@ -63,6 +71,11 @@ export default function CustomersSearch() {
   const [error, setError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const { success: showSuccess, error: showError } = useResponseMessage();
+  // Deactivating replaces deleting (the user's decision, 2026-11-30); like
+  // the customer's Edit, it is open to whoever can open the screen.
+  const [statusTarget, setStatusTarget] = useState<Customer | null>(null);
+  const [isChangingStatus, setIsChangingStatus] = useState(false);
 
   // ── Fetch ────────────────────────────────────────────────────
   const fetchCustomers = useCallback(
@@ -272,7 +285,44 @@ export default function CustomersSearch() {
         return dates.length > 0 ? dates.join(', ') : '—';
       },
     },
+    {
+      id: 'is_active',
+      label: tForm('status'),
+      alwaysVisible: true,
+      cell: (row) => (
+        // The row opens the customer: the switch keeps its own click.
+        <span
+          className="inline-flex"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <ToggleSwitch
+            checked={row.is_active === 1}
+            onChange={() => setStatusTarget(row)}
+            disabled={isChangingStatus}
+          />
+        </span>
+      ),
+    },
   ];
+
+  const confirmStatusChange = async () => {
+    if (!statusTarget || !searchParams) return;
+    setIsChangingStatus(true);
+    try {
+      await updateCustomer(statusTarget.id, {
+        is_active: statusTarget.is_active === 1 ? 0 : 1,
+        project_id: searchParams.project_id,
+      });
+      showSuccess('statusChangeSuccess');
+      setStatusTarget(null);
+      await fetchCustomers(searchParams, currentPage, pageSize);
+    } catch (err) {
+      showError(err);
+      setStatusTarget(null);
+    } finally {
+      setIsChangingStatus(false);
+    }
+  };
 
   return (
     <div className="p-6 flex flex-col gap-6">
@@ -333,6 +383,34 @@ export default function CustomersSearch() {
           />
         </MainBox>
       )}
+
+      <ConfirmModal
+        open={statusTarget !== null}
+        title={
+          statusTarget?.is_active === 1
+            ? t('detail.deactivateCustomerTitle')
+            : t('detail.activateCustomerTitle')
+        }
+        message={
+          statusTarget?.is_active === 1
+            ? tForm('deactivateConfirm', {
+                name: statusTarget?.customer_name ?? '',
+              })
+            : tForm('activateConfirm', {
+                name: statusTarget?.customer_name ?? '',
+              })
+        }
+        confirmLabel={
+          statusTarget?.is_active === 1
+            ? tForm('deactivate')
+            : tForm('activate')
+        }
+        cancelLabel={tForm('cancel')}
+        confirmVariant={statusTarget?.is_active === 1 ? 'danger' : 'success'}
+        isLoading={isChangingStatus}
+        onCancel={() => setStatusTarget(null)}
+        onConfirm={() => void confirmStatusChange()}
+      />
     </div>
   );
 }

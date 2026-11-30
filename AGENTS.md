@@ -102,6 +102,20 @@ the workspace instead of assuming it exists.
   Super Admin only. Projects and Sub-projects definitions are for the Super
   Admin only (`superAdminOnly` route rules; the sidebar adds them). Nothing changes for
   other employees.
+- **Records are deactivated, never deleted (the user's decision, 2026-11-30):**
+  Imports only creates (upload and the manual forms). Customers, units, and
+  relatives are edited and deactivated in their own modules: Customers
+  (detail page and search switch; Delete Customer is gone), Units (Edit unit,
+  Activate/Deactivate, the debt's Edit, behind the Units Edit privilege), and
+  Customers → Relatives (`/customers/relatives`: the relation and an
+  Activate/Deactivate switch, `POST /customers/relatives/status/:id`). Relatives
+  has no grant of its own: whoever can open Search Customer opens it
+  (`CUSTOMER_RELATIVES_ACCESS_HREFS`), and the sidebar adds it after Search
+  Customer. Route rules match first-wins, so screens under `/customers/` come
+  before `/customers/[id]`.
+- **Locations sit in a sub-project:** the Locations definitions filter the tree
+  by sub-project and give a root location a Sub-project select; a sub-location
+  is in its parent's (`useSubProjectOptions` in `src/hooks/`).
 - **CRM assistant chat (2026-11-24; `../AGENTS.md`, The CRM assistant):**
   `src/components/assistant/` (the floating button, mounted once in
   `AppShell`, and the panel, loaded on first open), `src/hooks/useAssistantChat.ts`,

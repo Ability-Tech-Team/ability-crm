@@ -14,6 +14,8 @@ import ReportPrintTable, {
   PrintColumn,
 } from '@/src/components/ReportPrintTable';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
+import { useProjectFilter } from '@/src/hooks/useProjectFilter';
+import { projectFilterParam } from '@/src/lib/projectFilter';
 import { getEmployees } from '@/src/services/employees';
 import {
   getDailyInvoicesReport,
@@ -27,6 +29,7 @@ const searchSchema = z.object({
   unit_number: z.string().optional(),
   collected_by: z.string().optional(),
   invoice_type_id: z.string().optional(),
+  project_id: z.string().optional(),
 });
 
 type SearchFormData = z.infer<typeof searchSchema>;
@@ -35,6 +38,7 @@ export default function DailyInvoicesReportPage() {
   const t = useTranslations('reports');
   const tForm = useTranslations('form');
   const { data: dropdowns } = useDropdowns();
+  const projectFilter = useProjectFilter({ allProjects: true });
   const reportPrivileges = useRoutePrivileges('/reports/daily-invoices');
   const canReadReport = reportPrivileges.canAccess;
 
@@ -147,6 +151,7 @@ export default function DailyInvoicesReportPage() {
             invoice_type_id: params.invoice_type_id
               ? Number(params.invoice_type_id)
               : undefined,
+            project_id: projectFilterParam(params.project_id),
           },
           controller.signal,
         );
@@ -186,6 +191,7 @@ export default function DailyInvoicesReportPage() {
   }, []);
 
   const fields: FieldConfig[] = [
+    ...projectFilter.fields,
     {
       name: 'from_date',
       label: tForm('dateFrom'),
@@ -394,6 +400,7 @@ export default function DailyInvoicesReportPage() {
           unit_number: '',
           collected_by: '',
           invoice_type_id: '',
+          project_id: projectFilter.initialValue,
         }}
         validationSchema={searchSchema}
         onSubmit={handleSubmit}
@@ -430,7 +437,7 @@ export default function DailyInvoicesReportPage() {
             persistKey="report-daily-invoices-columns"
             showColumnToggle
             exportEnabled={canReadReport}
-            exportEndpoint="/invoices/reports/daily/detailed"
+            exportEndpoint="/orders/invoices/reports/daily/detailed"
             exportParams={{
               from_date: lastSearch?.from_date,
               to_date: lastSearch?.to_date,
@@ -442,6 +449,7 @@ export default function DailyInvoicesReportPage() {
               invoice_type_id: lastSearch?.invoice_type_id
                 ? Number(lastSearch.invoice_type_id)
                 : undefined,
+              project_id: projectFilterParam(lastSearch?.project_id),
             }}
             exportFileName="daily-invoices-report"
           />

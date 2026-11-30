@@ -8,7 +8,7 @@ import SectionHeader from '@/src/components/SectionHeader';
 import ConfirmModal from '@/src/components/ui/ConfirmModal';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
 import EntryNotice from '../../_shared/components/EntryNotice';
-import { useSubProjectOptions } from '../../_shared/hooks/useSubProjectOptions';
+import { useSubProjectOptions } from '@/src/hooks/useSubProjectOptions';
 import {
   OWNERSHIP_OWNER,
   OWNERSHIP_OWNER_RELATIVE,

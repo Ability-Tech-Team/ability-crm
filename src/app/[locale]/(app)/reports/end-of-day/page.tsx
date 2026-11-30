@@ -11,6 +11,8 @@ import MainBox from '@/src/components/ui/MainBox';
 import Button from '@/src/components/ui/Button';
 import { useRoutePrivileges } from '@/src/hooks/useCurrentUserPrivileges';
 import { useSession } from '@/src/hooks/useSession';
+import { useProjectFilter } from '@/src/hooks/useProjectFilter';
+import { projectFilterParam } from '@/src/lib/projectFilter';
 import ReportPrintTable, {
   PrintColumn,
 } from '@/src/components/ReportPrintTable';
@@ -26,6 +28,7 @@ import {
 const searchSchema = z.object({
   from_date: z.string().min(1),
   to_date: z.string().min(1),
+  project_id: z.string().optional(),
 });
 
 type SearchFormData = z.infer<typeof searchSchema>;
@@ -172,6 +175,7 @@ export default function EndOfDayReportPage() {
 
   const { fullName, employeeTypeName } = useSession().details;
   const isMaster = employeeTypeName === 'Master Account';
+  const projectFilter = useProjectFilter({ allProjects: true });
 
   const [result, setResult] = useState<
     EndOfDayResult | FullEndOfDayResult | null
@@ -203,6 +207,7 @@ export default function EndOfDayReportPage() {
             to_date: params.to_date,
             is_report: 1,
             ...(isMaster ? { full_end_of_day: 1 } : { end_of_day: 1 }),
+            project_id: projectFilterParam(params.project_id),
           },
           controller.signal,
         );
@@ -295,6 +300,7 @@ export default function EndOfDayReportPage() {
   }, []);
 
   const fields: FieldConfig[] = [
+    ...projectFilter.fields,
     {
       name: 'from_date',
       label: tForm('dateFrom'),
@@ -570,7 +576,11 @@ export default function EndOfDayReportPage() {
         title={t('endOfDay.title')}
         fields={fields}
         buttons={buttons}
-        initialValues={{ from_date: '', to_date: '' }}
+        initialValues={{
+          from_date: '',
+          to_date: '',
+          project_id: projectFilter.initialValue,
+        }}
         validationSchema={searchSchema}
         onSubmit={handleSubmit}
         onReset={handleReset}
@@ -617,6 +627,7 @@ export default function EndOfDayReportPage() {
                   to_date: lastSearch?.to_date,
                   is_report: 1,
                   ...(isMaster ? { full_end_of_day: 1 } : { end_of_day: 1 }),
+                  project_id: projectFilterParam(lastSearch?.project_id),
                 }}
                 exportFileName="end-of-day-report-employee-stats"
               />
@@ -660,6 +671,7 @@ export default function EndOfDayReportPage() {
                 is_report: 1,
                 is_excel: 2,
                 ...(isMaster ? { full_end_of_day: 1 } : { end_of_day: 1 }),
+                project_id: projectFilterParam(lastSearch?.project_id),
               }}
               exportFileName="end-of-day-report"
             />

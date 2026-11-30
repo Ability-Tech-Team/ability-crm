@@ -82,6 +82,8 @@ export interface Customer {
   is_deleted: number;
   customer_code: string | null;
   birth_date: string | null;
+  /** 1 male, 0 female, null when not recorded. */
+  is_male?: number | null;
   created_by: string | null;
   updated_by: string | null;
   created_at: string;
@@ -300,12 +302,17 @@ export async function addRelative(
 export interface UpdateCustomerDto {
   /** The Super Admin's project; defaults to the scope (src/lib/projectScope.ts). */
   project_id?: number;
+  customer_name?: string;
   customer_code?: string;
   id_type?: number | null;
   id_number?: string | null;
   mobile_number?: string | null;
   first_address?: string | null;
   email?: string | null;
+  /** 1 male, 0 female. */
+  is_male?: 0 | 1;
+  /** 0 deactivates the customer, 1 reactivates them (the CRM never deletes one). */
+  is_active?: 0 | 1;
 }
 
 export async function updateCustomer(
@@ -313,21 +320,6 @@ export async function updateCustomer(
   body: UpdateCustomerDto,
 ): Promise<void> {
   await api.post(`/customers/update/${customerId}`, {
-    ...body,
-    ...projectScopeParam(body.project_id),
-  });
-}
-
-/**
- * Deletes a customer (`POST /customers/delete/:id`). Final: the national ID
- * can't be used again and there is no restore. The backend refuses with
- * `CUSTOMER_HAS_ACTIVE_UNITS` or `CUSTOMER_HAS_PENDING_RELATIVE_REQUESTS`.
- */
-export async function deleteCustomer(
-  customerId: number,
-  body: { project_id?: number } = {},
-): Promise<void> {
-  await api.post(`/customers/delete/${customerId}`, {
     ...body,
     ...projectScopeParam(body.project_id),
   });

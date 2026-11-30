@@ -17,4 +17,6 @@ export type LocationPayload = {
   location_code?: string;
   is_active?: number;
   parent_location_id?: number;
+  /** A root's sub-project only; a sub-location is in its parent's. */
+  sub_project_id?: number;
 };

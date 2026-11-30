@@ -12,6 +12,7 @@ export function useSidebarMenu() {
   const t = useTranslations('navigation');
   const isSuperAdmin = useIsSuperAdmin();
   const importUnitDebts = t('importUnitDebts');
+  const customerRelatives = t('customerRelatives');
   const projects = t('projects');
   const subProjects = t('subProjects');
 
@@ -19,10 +20,10 @@ export function useSidebarMenu() {
     () =>
       buildSidebarMenu(
         data?.result ?? [],
-        { importUnitDebts, projects, subProjects },
+        { importUnitDebts, customerRelatives, projects, subProjects },
         { isSuperAdmin },
       ),
-    [data, importUnitDebts, projects, subProjects, isSuperAdmin],
+    [data, importUnitDebts, customerRelatives, projects, subProjects, isSuperAdmin],
   );
 
   return useMemo(
