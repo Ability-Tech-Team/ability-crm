@@ -2,8 +2,15 @@ import api from '@/src/lib/http';
 
 // ─── Types ───────────────────────────────────────────────────
 
+/**
+ * `POST /employees`. An email that already belongs to someone in another
+ * project adds that person to this one (one employee row per project, linked
+ * by email): they keep the password they use, and no mail is sent. A new email
+ * gets a temporary password by mail. 409 `EMPLOYEE_ALREADY_EXISTS` when the
+ * person already works in the project or the user name is someone else's.
+ */
 export interface CreateEmployeeDto {
-  email?: string;
+  email: string;
   user_name: string;
   full_name: string;
   phone_number?: string;
@@ -14,7 +21,11 @@ export interface CreateEmployeeDto {
   safe_id?: number;
   employee_type_id?: number;
   manager_id?: string;
-  /** The Super Admin only: the project the new user works in (the role must belong to it). */
+  /**
+   * The Super Admin only: the project the new user works in. The role, and
+   * the department, position, employee type, safe, and manager, are that
+   * project's.
+   */
   project_id?: number;
 }
 
@@ -79,6 +90,8 @@ export interface GetEmployeesParams {
   role_id?: string;
   employee_type_id?: number;
   is_locked?: number;
+  /** The Super Admin only: another project's users (the API ignores it from anyone else). */
+  project_id?: number;
   page?: number;
   limit?: number;
 }
@@ -122,6 +135,9 @@ export async function getEmployees(
         : {}),
       ...(params.is_locked !== undefined
         ? { is_locked: params.is_locked }
+        : {}),
+      ...(params.project_id !== undefined
+        ? { project_id: params.project_id }
         : {}),
       page: params.page ?? 1,
       limit: params.limit ?? 10,

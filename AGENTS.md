@@ -102,6 +102,19 @@ the workspace instead of assuming it exists.
   Super Admin only. Projects and Sub-projects definitions are for the Super
   Admin only (`superAdminOnly` route rules; the sidebar adds them). Nothing changes for
   other employees.
+- **Users in several projects (2026-11-30, backend `4f5d2c4`):** a person is
+  one employee row per project, linked by email. The Super Admin's Add User
+  (`users/add/components/MultiProjectUserForm.tsx`) takes the person once,
+  then the projects. Each chosen project has its own role, department,
+  position, employee type, safe, and manager, from that project's lists
+  (`hooks/useProjectLookups.ts`: `GET /definitions/all-dropdowns` and
+  `GET /employees` with its `project_id`). Sending makes one `POST /employees`
+  per project, in order, and stops at the first failure; the projects already
+  added are kept and skipped on the next send. An email that already belongs
+  to a user adds that person, who keeps their password. Everyone else creates
+  users in their own project, as before. Editing changes one project's row;
+  the Super Admin's edit uses that project's lists. Such an employee chooses
+  the project when signing in on the Portal (`../AGENTS.md`, Choice steps).
 - **Records are deactivated, never deleted (the user's decision, 2026-11-30):**
   Imports only creates (upload and the manual forms). Customers, units, and
   relatives are edited and deactivated in their own modules: Customers

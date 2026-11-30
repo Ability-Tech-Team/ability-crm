@@ -1,11 +1,10 @@
 'use client';
 
-import { z } from 'zod';
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import AccessDenied from '@/src/components/AccessDenied';
-import Form, { FieldConfig, ButtonConfig } from '@/src/components/Form';
+import Form, { ButtonConfig } from '@/src/components/Form';
 import { useRoutePrivileges } from '@/src/hooks/useCurrentUserPrivileges';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
 import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
@@ -20,63 +19,29 @@ import {
   type Employee,
 } from '@/src/services/employees';
 import type { SelectOption } from '@/src/components/ui/Select';
-import type { DropdownOption } from '@/src/types/dropdowns';
 import { useRouter } from '@/src/i18n/navigation';
 import { useResponseMessage } from '@/src/hooks/useResponseMessage';
 import { useIsSuperAdmin } from '@/src/hooks/useIsSuperAdmin';
 import { useProjectScopeStore } from '@/src/store/useProjectScopeStore';
+import MultiProjectUserForm from './components/MultiProjectUserForm';
+import { useProjectLookups } from './hooks/useProjectLookups';
+import {
+  createUserSchema,
+  editUserSchema,
+  personFields,
+  projectFields,
+  type UserFormData,
+} from './schema';
+import type { ProjectLookups } from './types';
+import { rolesOfProject, toManagerOptions, toSelectOptions } from './utils';
 
-const requiredNumericSelect = (requiredMessage: string) =>
-  z
-    .string()
-    .min(1, requiredMessage)
-    .refine((value) => Number.isInteger(Number(value)), {
-      message: 'Invalid value',
-    });
-
-const optionalSelectString = z.preprocess(
-  (value) => (value === '' ? undefined : value),
-  z.string().optional(),
-);
-
-const addUserSchema = z.object({
-  user_name: z.string().trim().min(1, 'Username is required'),
-  full_name: z.string().trim().min(1, 'Full name is required'),
-  email: z
-    .string()
-    .trim()
-    .optional()
-    .refine((value) => !value || /.+@.+\..+/.test(value), {
-      message: 'Invalid email',
-    }),
-  phone_number: z
-    .string()
-    .trim()
-    .min(1, 'Phone number is required')
-    .min(7, 'Phone number must be between 7 and 11 characters')
-    .max(11, 'Phone number must be between 7 and 11 characters'),
-  is_male: requiredNumericSelect('Gender is required'),
-  position_id: requiredNumericSelect('Position is required'),
-  role_id: z.string().min(1, 'Role is required'),
-  department_id: requiredNumericSelect('Department is required'),
-  // Optional since the SAP removal; employees who don't collect have no safe.
-  safe_id: optionalSelectString,
-  employee_type_id: requiredNumericSelect('Employee type is required'),
-  manager_id: optionalSelectString,
-  // The Super Admin's choice only (`project_id` on POST /employees); a user
-  // works in their role's project, so the role must belong to it.
-  project_id: optionalSelectString,
-});
-
-type AddUserFormData = z.infer<typeof addUserSchema>;
-
-/** Map a DropdownOption[] to SelectOption[] */
-function toSelectOptions(items?: DropdownOption[]): SelectOption[] {
-  return (items ?? []).map((item) => ({
-    value: String(item.id),
-    label: item.name,
-  }));
-}
+const NO_LOOKUPS: ProjectLookups = {
+  departments: [],
+  positions: [],
+  employeeTypes: [],
+  safes: [],
+  managers: [],
+};
 
 export default function AddUser() {
   const t = useTranslations('users');
@@ -90,50 +55,44 @@ export default function AddUser() {
   const manageUserPrivileges = useRoutePrivileges('/users/manage');
   const canCreateUser = addUserPrivileges.canAccess;
   const canEditUser = manageUserPrivileges.hasPrivilege(PRIVILEGE_IDS.EDIT);
+  const isSuperAdmin = useIsSuperAdmin();
+  // The Super Admin creates a user in one or more projects, each with that
+  // project's own lists (components/MultiProjectUserForm.tsx).
+  const isMultiProjectCreate = isSuperAdmin && !isEditMode;
 
-  // ── Edit-mode employee data ──────────────────────────────────
+  // ── Edit-mode employee data, and the managers ────────────────
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [isLoadingEmployee, setIsLoadingEmployee] = useState(() => isEditMode);
-  const [managerOptions, setManagerOptions] = useState<SelectOption[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
 
   useEffect(() => {
+    if (isMultiProjectCreate) return;
     const controller = new AbortController();
 
     getEmployees({ name: '', page: 1, limit: 1000 }, controller.signal)
-      .then(({ employees }) => {
-        setManagerOptions(
-          employees
-            .filter(
-              (e) => e.is_deleted !== 1 && e.is_locked !== 1 && e.id !== editId,
-            )
-            .map((e) => ({
-              value: e.id,
-              label: e.full_name || e.user_name || e.email,
-            })),
-        );
-
+      .then(({ employees: items }) => {
+        setEmployees(items);
         if (editId) {
-          const found = employees.find((e) => e.id === editId);
+          const found = items.find((e) => e.id === editId);
           if (found) setEmployee(found);
         }
       })
       .catch(() => {
-        setManagerOptions([]);
+        setEmployees([]);
       })
       .finally(() => setIsLoadingEmployee(false));
 
     return () => controller.abort();
-  }, [editId]);
+  }, [editId, isMultiProjectCreate]);
 
   // ── Dropdowns ────────────────────────────────────────────────
   const { data: dropdowns } = useDropdowns();
   const [roleItems, setRoleItems] = useState<RoleItem[]>([]);
-  const isSuperAdmin = useIsSuperAdmin();
 
   useEffect(() => {
     const controller = new AbortController();
-    // The Super Admin's form can pick any project, so it lists every
-    // project's roles and shows the chosen project's (below).
+    // The Super Admin's forms work in any project, so they list every
+    // project's roles and show the project's own.
     getRoles(
       {
         limit: 1000,
@@ -146,164 +105,72 @@ export default function AddUser() {
     return () => controller.abort();
   }, [isSuperAdmin]);
 
-  // ── The user's project (the Super Admin only) ────────────────
-  // Everyone else creates users in their own project and sees its roles only.
+  // ── The edited user's project (the Super Admin only) ─────────
+  // Its lists are that project's, which may not be the header's. Everyone
+  // else works in their own project, whose lists the dropdowns hold.
   const scopeProjects = useProjectScopeStore((s) => s.projects);
-  const scopeProjectId = useProjectScopeStore((s) => s.projectId);
-  const defaultProjectId = isEditMode
-    ? employee?.project_id != null
-      ? String(employee.project_id)
-      : ''
-    : scopeProjectId !== null
-      ? String(scopeProjectId)
-      : '';
-  const [chosenProjectId, setChosenProjectId] = useState<string | null>(null);
-  const projectId = chosenProjectId ?? defaultProjectId;
-  const projectOptions: SelectOption[] = scopeProjects.map((project) => ({
-    value: String(project.id),
-    label: project.name,
-  }));
+  const editProjectId =
+    isSuperAdmin && isEditMode && employee?.project_id != null
+      ? employee.project_id
+      : null;
+  const { states: editLookupStates } = useProjectLookups(
+    editProjectId !== null ? [editProjectId] : [],
+  );
+  const editLookupState =
+    editProjectId !== null ? editLookupStates[editProjectId] : undefined;
+
+  const lookups: ProjectLookups =
+    editProjectId !== null
+      ? editLookupState?.status === 'ready'
+        ? {
+            ...editLookupState.lookups,
+            managers: editLookupState.lookups.managers.filter(
+              (manager) => manager.value !== editId,
+            ),
+          }
+        : NO_LOOKUPS
+      : {
+          departments: toSelectOptions(dropdowns?.departments),
+          positions: toSelectOptions(dropdowns?.positions),
+          employeeTypes: toSelectOptions(dropdowns?.employee_types),
+          safes: toSelectOptions(dropdowns?.safes),
+          managers: toManagerOptions(employees, editId),
+        };
 
   const roles = useMemo<SelectOption[]>(
     () =>
-      roleItems
-        .filter(
-          (role) =>
-            !isSuperAdmin ||
-            !projectId ||
-            role.project_id == null ||
-            String(role.project_id) === projectId,
-        )
-        .map((role) => ({ value: role.id, label: role.name })),
-    [isSuperAdmin, projectId, roleItems],
+      editProjectId !== null
+        ? rolesOfProject(roleItems, editProjectId)
+        : roleItems.map((role) => ({ value: role.id, label: role.name })),
+    [editProjectId, roleItems],
   );
 
-  const validationSchema = useMemo(() => {
-    if (!isSuperAdmin) return addUserSchema;
-    const projectOfRole = new Map(
-      roleItems.map((role) => [role.id, role.project_id]),
-    );
-    return addUserSchema.superRefine((values, ctx) => {
-      if (!values.project_id) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['project_id'],
-          message: t('projectRequired'),
-        });
-        return;
-      }
-      const roleProjectId = projectOfRole.get(values.role_id);
-      if (roleProjectId != null && String(roleProjectId) !== values.project_id) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['role_id'],
-          message: t('roleNotInProject'),
-        });
-      }
-    });
-  }, [isSuperAdmin, roleItems, t]);
+  const projectSelect: SelectOption[] | undefined =
+    isSuperAdmin && isEditMode
+      ? [
+          ...scopeProjects.map((project) => ({
+            value: String(project.id),
+            label: project.name,
+          })),
+          // A project the header doesn't list (e.g. inactive) still shows.
+          ...(employee?.project_id != null &&
+          !scopeProjects.some((p) => p.id === employee.project_id)
+            ? [
+                {
+                  value: String(employee.project_id),
+                  label: employee.project_name ?? String(employee.project_id),
+                },
+              ]
+            : []),
+        ]
+      : undefined;
 
-  const positionOptions = toSelectOptions(dropdowns?.positions);
-  const departmentOptions = toSelectOptions(dropdowns?.departments);
-  const employeeTypeOptions = toSelectOptions(dropdowns?.employee_types);
-  const safeOptions = toSelectOptions(dropdowns?.safes);
   const genderOptions = toSelectOptions(dropdowns?.gender);
 
   // ── Fields ───────────────────────────────────────────────────
-  const fields: FieldConfig[] = [
-    {
-      name: 'user_name',
-      label: tForm('username'),
-      placeholder: tForm('username'),
-      type: 'text',
-      // The API can't change a username (POST /employees/update/:id has no
-      // user_name and refuses one), so it is set when the user is created.
-      disabled: isEditMode,
-    },
-    {
-      name: 'full_name',
-      label: tForm('fullName'),
-      placeholder: tForm('fullName'),
-      type: 'text',
-    },
-    {
-      name: 'position_id',
-      label: tForm('position'),
-      placeholder: tForm('position'),
-      fieldType: 'select',
-      options: positionOptions,
-    },
-    {
-      name: 'phone_number',
-      label: tForm('phoneNumber'),
-      placeholder: tForm('phoneNumber'),
-      type: 'tel',
-      maxLength: 11,
-      onlyNumbers: true,
-    },
-    {
-      name: 'department_id',
-      label: tForm('department'),
-      placeholder: tForm('department'),
-      fieldType: 'select',
-      options: departmentOptions,
-    },
-    {
-      name: 'employee_type_id',
-      label: tForm('employeeType'),
-      placeholder: tForm('employeeType'),
-      fieldType: 'select',
-      options: employeeTypeOptions,
-    },
-    {
-      name: 'safe_id',
-      label: tForm('safe'),
-      placeholder: tForm('safe'),
-      fieldType: 'select',
-      options: safeOptions,
-    },
-    {
-      name: 'manager_id',
-      label: tForm('manager'),
-      placeholder: tForm('manager'),
-      fieldType: 'select',
-      options: managerOptions,
-    },
-    {
-      name: 'email',
-      label: tForm('email'),
-      placeholder: tForm('email'),
-      type: 'email',
-      autoComplete: 'email',
-      // disabled: isEditMode,
-    },
-    {
-      name: 'is_male',
-      label: tForm('gender'),
-      placeholder: tForm('gender'),
-      fieldType: 'select',
-      options: genderOptions,
-    },
-    ...(isSuperAdmin
-      ? [
-          {
-            name: 'project_id',
-            label: tForm('project'),
-            placeholder: tForm('project'),
-            fieldType: 'select' as const,
-            options: projectOptions,
-            // Set when the user is created; a role change keeps the project.
-            disabled: isEditMode,
-          },
-        ]
-      : []),
-    {
-      name: 'role_id',
-      label: tForm('role'),
-      placeholder: tForm('role'),
-      fieldType: 'select',
-      options: roles,
-    },
+  const fields = [
+    ...personFields(tForm, { genderOptions, isEditMode }),
+    ...projectFields(tForm, { ...lookups, roles, projectSelect }),
   ];
 
   // ── Buttons ──────────────────────────────────────────────────
@@ -322,7 +189,7 @@ export default function AddUser() {
   ];
 
   // ── Submit ───────────────────────────────────────────────────
-  const handleSubmit = async (data: AddUserFormData) => {
+  const handleSubmit = async (data: UserFormData) => {
     try {
       if (isEditMode && editId) {
         const payload: UpdateEmployeeDto = {};
@@ -384,10 +251,11 @@ export default function AddUser() {
         showSuccess('updateSuccess');
         router.push('/users/manage');
       } else {
+        // Anyone but the Super Admin creates users in their own project.
         const payload: CreateEmployeeDto = {
           user_name: data.user_name,
           full_name: data.full_name,
-          email: data.email || undefined,
+          email: data.email ?? '',
           phone_number: data.phone_number,
           is_male: Number(data.is_male),
           position_id: Number(data.position_id),
@@ -396,9 +264,6 @@ export default function AddUser() {
           ...(data.safe_id ? { safe_id: Number(data.safe_id) } : {}),
           manager_id: data.manager_id || undefined,
           role_id: data.role_id,
-          ...(isSuperAdmin && data.project_id
-            ? { project_id: Number(data.project_id) }
-            : {}),
         };
 
         await createEmployee(payload);
@@ -411,7 +276,7 @@ export default function AddUser() {
   };
 
   // ── Initial values (pre-fill from employee when editing) ─────
-  const initialValues: AddUserFormData = useMemo(() => {
+  const initialValues: UserFormData = useMemo(() => {
     if (isEditMode && employee) {
       return {
         user_name: employee.user_name ?? '',
@@ -430,7 +295,8 @@ export default function AddUser() {
         manager_id: employee.manager_id ?? '',
         is_male: String(employee.is_male ?? ''),
         role_id: employee.role_id ?? '',
-        project_id: defaultProjectId,
+        project_id:
+          employee.project_id != null ? String(employee.project_id) : '',
       };
     }
     return {
@@ -445,9 +311,9 @@ export default function AddUser() {
       manager_id: '',
       is_male: '',
       role_id: '',
-      project_id: defaultProjectId,
+      project_id: '',
     };
-  }, [isEditMode, employee, defaultProjectId]);
+  }, [isEditMode, employee]);
 
   if ((isEditMode && !canEditUser) || (!isEditMode && !canCreateUser)) {
     return (
@@ -456,6 +322,17 @@ export default function AddUser() {
           manageUserPrivileges.firstAccessibleHref ?? '/users/manage'
         }
       />
+    );
+  }
+
+  if (isMultiProjectCreate) {
+    return (
+      <div className="p-6">
+        <MultiProjectUserForm
+          roleItems={roleItems}
+          genderOptions={genderOptions}
+        />
+      </div>
     );
   }
 
@@ -473,11 +350,8 @@ export default function AddUser() {
         fields={fields}
         buttons={buttons}
         initialValues={initialValues}
-        validationSchema={validationSchema}
+        validationSchema={isEditMode ? editUserSchema : createUserSchema}
         onSubmit={handleSubmit}
-        onFieldChange={(name, value) => {
-          if (name === 'project_id') setChosenProjectId(value);
-        }}
       />
     </div>
   );

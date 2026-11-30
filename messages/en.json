@@ -1412,8 +1412,17 @@
     "yes": "Yes",
     "no": "No",
     "results": "Results",
-    "projectRequired": "Choose the project the user works in.",
-    "roleNotInProject": "Choose a role of this project."
+    "roleNotInProject": "Choose a role of this project.",
+    "projects": "Projects",
+    "projectsHint": "The user works in each project chosen, with that project's role, department, position, employee type, safe, and manager. An email that already belongs to a user adds them to these projects, and they keep the password they use.",
+    "noProjectsToChoose": "There are no active projects to choose from.",
+    "projectsRequired": "Choose at least one project.",
+    "projectFieldRequired": "Choose one for this project.",
+    "projectAdded": "Added",
+    "projectNotAdded": "The user wasn't added to {project}. Correct it and send the form again; the projects marked Added are kept.",
+    "projectListsLoading": "Loading this project's lists…",
+    "projectListsFailed": "This project's lists couldn't be loaded.",
+    "tryAgain": "Try again"
   },
   "roles": {
     "title": "Roles",

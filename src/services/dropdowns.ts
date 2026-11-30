@@ -46,9 +46,18 @@ function filterActiveDropdownGroups(
   return Object.fromEntries(filteredEntries) as AllDropdownsResponse['result'];
 }
 
-export async function getAllDropdowns(signal?: AbortSignal) {
+/**
+ * The lists for the sign-in project, or the Super Admin's working project.
+ * `projectId` names another project (the Super Admin only; the API ignores
+ * it from anyone else), e.g. the lists of a project a new user joins.
+ */
+export async function getAllDropdowns(
+  signal?: AbortSignal,
+  projectId?: number,
+) {
   const response = await api.get<AllDropdownsResponse>(DROPDOWNS_ENDPOINT, {
     signal,
+    ...(projectId !== undefined ? { params: { project_id: projectId } } : {}),
   });
 
   return {
