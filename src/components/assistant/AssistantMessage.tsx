@@ -1,30 +1,94 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, type MouseEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Link } from '@/src/i18n/navigation';
 import {
+  assistantHrefPath,
   parseAssistantAnswer,
+  type AnswerSegment,
   type AssistantEntry,
+  type AssistantLink,
 } from '@/src/lib/assistantChat';
 
+function SegmentText({ segment }: { segment: AnswerSegment }) {
+  return segment.bold ? (
+    <strong className="font-semibold">{segment.text}</strong>
+  ) : (
+    <>{segment.text}</>
+  );
+}
+
+/** A line's segments, with the consecutive ones of one link side by side. */
+function groupLinks(segments: AnswerSegment[]) {
+  const groups: { href: string | null; segments: AnswerSegment[] }[] = [];
+  segments.forEach((segment, index) => {
+    const previous = segments[index - 1];
+    const group = groups.at(-1);
+    if (group && segment.link && previous?.link?.id === segment.link.id) {
+      group.segments.push(segment);
+    } else {
+      groups.push({ href: segment.link?.href ?? null, segments: [segment] });
+    }
+  });
+  return groups;
+}
+
+const LINK =
+  'rounded-sm text-sky-700 underline underline-offset-4 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400';
+
 /**
- * An answer's text with its line breaks and `**bold**`, built from text nodes:
- * whatever the answer contains, nothing in it is ever rendered as HTML.
+ * An answer's text with its line breaks, `**bold**`, and page links, built
+ * from text nodes and the app's own `Link`: whatever the answer contains,
+ * nothing in it is ever rendered as HTML.
+ *
+ * A link opens the page inside the app, as the sidebar does: the `Link` adds
+ * the current locale to the menu's `href` (`/en/invoices/create`) and
+ * navigates without reloading, so the chat stays. `onLinkClick` hears a plain
+ * click; Ctrl-, Cmd-, Shift- and middle-click open a new tab as usual.
  */
-export function AssistantAnswerText({ text }: { text: string }) {
+export function AssistantAnswerText({
+  text,
+  links,
+  onLinkClick,
+}: {
+  text: string;
+  links?: readonly AssistantLink[];
+  onLinkClick?: () => void;
+}) {
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    onLinkClick?.();
+  };
+
   return (
     <>
-      {parseAssistantAnswer(text).map((segments, line) => (
+      {parseAssistantAnswer(text, links).map((segments, line) => (
         <Fragment key={line}>
           {line > 0 && '\n'}
-          {segments.map((segment, part) =>
-            segment.bold ? (
-              <strong key={part} className="font-semibold">
-                {segment.text}
-              </strong>
+          {groupLinks(segments).map((group, part) =>
+            group.href ? (
+              <Link
+                key={part}
+                href={assistantHrefPath(group.href)}
+                onClick={handleClick}
+                className={LINK}
+              >
+                {group.segments.map((segment, index) => (
+                  <SegmentText key={index} segment={segment} />
+                ))}
+              </Link>
             ) : (
-              <Fragment key={part}>{segment.text}</Fragment>
+              <SegmentText key={part} segment={group.segments[0]} />
             ),
           )}
         </Fragment>
@@ -43,12 +107,15 @@ interface AssistantMessageProps {
   entry: AssistantEntry;
   canRetry: boolean;
   onRetry: () => void;
+  /** A page link in an answer was clicked (a plain click, same tab). */
+  onLinkClick: () => void;
 }
 
 export default function AssistantMessage({
   entry,
   canRetry,
   onRetry,
+  onLinkClick,
 }: AssistantMessageProps) {
   const t = useTranslations('assistant');
 
@@ -71,7 +138,11 @@ export default function AssistantMessage({
         <div className="max-w-[90%] rounded-2xl bg-gray-100 px-3.5 py-2.5 text-sm leading-relaxed text-gray-800">
           <span className="sr-only">{t('assistant')}: </span>
           <p dir="auto" className={TEXT}>
-            <AssistantAnswerText text={entry.text} />
+            <AssistantAnswerText
+              text={entry.text}
+              links={entry.links}
+              onLinkClick={onLinkClick}
+            />
           </p>
         </div>
       </li>

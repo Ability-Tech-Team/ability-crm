@@ -1711,7 +1711,16 @@
     "tooLong": "Your message is too long ({max} characters maximum).",
     "counter": "{count} / {max}",
     "you": "You",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "micStart": "Ask by voice",
+    "micStop": "Stop recording",
+    "micCancel": "Cancel recording",
+    "listening": "Listening…",
+    "transcribing": "Turning your voice into text…",
+    "noSpeech": "I didn't catch that. Please try again.",
+    "micDenied": "Microphone access is blocked. Allow it in your browser settings to use voice input.",
+    "voiceUnavailable": "Voice input is temporarily unavailable. You can type your question.",
+    "voiceTooLong": "The recording is too long. Please keep it under a minute."
   },
   "notFound": {
     "title": "Page Not Found",

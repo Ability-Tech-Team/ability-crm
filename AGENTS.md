@@ -140,6 +140,19 @@ the workspace instead of assuming it exists.
   the employee's `access_token`, then `POST {CRM_ASSISTANT_URL}/chat`). The
   browser never sends or sees the user id, the menu, or the assistant's
   address. Answers are text: never render them as HTML.
+  - **The assistant's modifications (2026-11-30;
+    `../ability-crm-assistant/docs/frontend/modifications.md`, which wins over
+    its older spec):**
+    - Voice input: a mic button records up to 60 s
+      (`src/lib/assistantVoice.ts`, `src/hooks/useAssistantVoice.ts`).
+      `src/app/api/assistant/transcribe/route.ts` refuses over 5 MB, makes
+      the same caller check as the chat (the menu read), and calls
+      `POST {CRM_ASSISTANT_URL}/transcribe` (30 s). The text only fills the
+      input box, and the message then goes with `input_mode: "voice"`. Audio
+      is never stored or logged.
+    - Page links: the chat's reply carries `links`. Answers link those
+      texts with next-intl's `Link` (locale added, client-side), and only
+      single-`/` paths are used.
 - **Structure:** Amer CRM's layout (route-colocated `hooks/`, `components/`,
   `schema.ts`, `types.ts`, `utils.ts`; entity API operations in
   `src/services/`; HTTP client and configuration in `src/lib/`). Effects that

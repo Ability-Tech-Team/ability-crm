@@ -7,16 +7,28 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { BotMessageSquare, SendHorizontal, SquarePen, X } from 'lucide-react';
+import {
+  BotMessageSquare,
+  LoaderCircle,
+  Mic,
+  SendHorizontal,
+  Square,
+  SquarePen,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import ConfirmModal from '@/src/components/ui/ConfirmModal';
+import { useAssistantVoice } from '@/src/hooks/useAssistantVoice';
 import {
   ASSISTANT_COUNTER_FROM,
   ASSISTANT_MESSAGE_MAX,
+  appendTranscript,
   assistantAnswerPlainText,
+  formatVoiceTimer,
   type AssistantAnswerEntry,
   type AssistantEntry,
   type AssistantErrorEntry,
+  type AssistantInputMode,
 } from '@/src/lib/assistantChat';
 import AssistantMessage, { AssistantWriting } from './AssistantMessage';
 
@@ -27,10 +39,14 @@ export interface AssistantPanelProps {
   pending: boolean;
   retryableId: string | null;
   announcement: AssistantAnswerEntry | AssistantErrorEntry | null;
-  onSend: (text: string) => boolean;
+  onSend: (text: string, inputMode: AssistantInputMode) => boolean;
   onRetry: () => void;
   onNewChat: () => void;
   onClose: () => void;
+  /** The chat's id for a recording, made now when the chat has none. */
+  onVoiceSession: () => string;
+  /** A page link in an answer was clicked (a plain click, same tab). */
+  onLinkClick: () => void;
 }
 
 /** How close to the bottom still counts as "reading the newest message". */
@@ -56,6 +72,8 @@ export default function AssistantPanel({
   onRetry,
   onNewChat,
   onClose,
+  onVoiceSession,
+  onLinkClick,
 }: AssistantPanelProps) {
   const t = useTranslations('assistant');
   const tForm = useTranslations('form');
@@ -67,11 +85,29 @@ export default function AssistantPanel({
   const follow = useRef(true);
   const [draft, setDraft] = useState('');
   const [confirmingNewChat, setConfirmingNewChat] = useState(false);
+  // Whether any of the draft came from a recording since the last send, even
+  // if the employee edited it: the message is then sent as `voice`.
+  const [fromVoice, setFromVoice] = useState(false);
+  // A transcript just landed: the input takes the focus, cursor at the end.
+  const focusDraftEnd = useRef(false);
+
+  const voice = useAssistantVoice({
+    // The text only fills the box; the employee reads it and presses Send.
+    onText: (text) => {
+      setDraft((current) => appendTranscript(current, text));
+      setFromVoice(true);
+      focusDraftEnd.current = true;
+    },
+    getSessionId: onVoiceSession,
+  });
+  const { cancel: cancelRecording, clearNotice: clearVoiceNotice } = voice;
 
   const length = draft.trim().length;
   const tooLong = length > ASSISTANT_MESSAGE_MAX;
   const showCounter = length >= ASSISTANT_COUNTER_FROM;
-  const canSend = length > 0 && !tooLong && !pending;
+  // Not while recording, nor in the moment its text is on the way.
+  const canSend =
+    length > 0 && !tooLong && !pending && !voice.recording && !voice.transcribing;
 
   // Opening: the input gets the focus and the newest message is in view.
   useEffect(() => {
@@ -94,7 +130,19 @@ export default function AssistantPanel({
     if (!input) return;
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, INPUT_MAX_HEIGHT_PX)}px`;
+    if (focusDraftEnd.current) {
+      focusDraftEnd.current = false;
+      const end = input.value.length;
+      input.focus();
+      input.setSelectionRange(end, end);
+      input.scrollTop = input.scrollHeight;
+    }
   }, [draft]);
+
+  // Closing the panel throws a recording away; nothing is sent.
+  useEffect(() => {
+    if (!open) cancelRecording();
+  }, [open, cancelRecording]);
 
   const trackScroll = () => {
     const list = listRef.current;
@@ -105,10 +153,23 @@ export default function AssistantPanel({
 
   const submit = () => {
     if (!canSend) return;
-    if (onSend(draft)) {
+    if (onSend(draft, fromVoice ? 'voice' : 'text')) {
       setDraft('');
+      setFromVoice(false);
+      clearVoiceNotice();
       follow.current = true;
     }
+  };
+
+  const changeDraft = (value: string) => {
+    setDraft(value);
+    if (!value.trim()) setFromVoice(false);
+    clearVoiceNotice();
+  };
+
+  const toggleRecording = () => {
+    if (voice.phase === 'recording') voice.stop();
+    else void voice.start();
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -128,12 +189,19 @@ export default function AssistantPanel({
     // The confirmation closes itself on Escape.
     if (event.key === 'Escape' && !confirmingNewChat) {
       event.stopPropagation();
+      // While recording, Escape throws the recording away and nothing else.
+      if (voice.recording) {
+        voice.cancel();
+        return;
+      }
       onClose();
     }
   };
 
   const confirmNewChat = () => {
     setConfirmingNewChat(false);
+    voice.abort();
+    setFromVoice(false);
     onNewChat();
     follow.current = true;
     inputRef.current?.focus();
@@ -148,6 +216,16 @@ export default function AssistantPanel({
         : t('unavailable');
 
   const describedBy = tooLong || showCounter ? noteId : undefined;
+
+  const voiceStatus =
+    voice.phase === 'recording'
+      ? t('listening')
+      : voice.transcribing
+        ? t('transcribing')
+        : voice.notice
+          ? t(voice.notice)
+          : '';
+  const voiceRowShown = voiceStatus !== '';
 
   return (
     <section
@@ -207,6 +285,7 @@ export default function AssistantPanel({
               entry={entry}
               canRetry={entry.role === 'error' && entry.retryOf === retryableId}
               onRetry={onRetry}
+              onLinkClick={onLinkClick}
             />
           ))}
           {pending && <AssistantWriting />}
@@ -228,6 +307,53 @@ export default function AssistantPanel({
         <label htmlFor={inputId} className="sr-only">
           {t('inputLabel')}
         </label>
+        {/* Voice input's state and notices: near the input, not chat bubbles,
+            read out politely. Always present, so the first change is heard. */}
+        <div
+          className={
+            voiceRowShown ? 'mb-2 flex min-h-7 items-center gap-2 text-xs' : 'sr-only'
+          }
+        >
+          {voice.phase === 'recording' && (
+            <span
+              className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500"
+              aria-hidden="true"
+            />
+          )}
+          {voice.transcribing && (
+            <LoaderCircle
+              size={14}
+              className="shrink-0 animate-spin text-sky-600"
+              aria-hidden="true"
+            />
+          )}
+          <p
+            role="status"
+            aria-live="polite"
+            className={`min-w-0 flex-1 ${voice.notice ? 'text-red-600' : 'text-gray-600'}`}
+          >
+            {voiceStatus}
+          </p>
+          {voice.phase === 'recording' && (
+            <>
+              <span
+                dir="ltr"
+                className="shrink-0 tabular-nums text-gray-600"
+                aria-hidden="true"
+              >
+                {formatVoiceTimer(voice.elapsedMs)}
+              </span>
+              <button
+                type="button"
+                onClick={voice.cancel}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              >
+                <X size={14} aria-hidden="true" />
+                {t('micCancel')}
+              </button>
+            </>
+          )}
+        </div>
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}
@@ -238,7 +364,7 @@ export default function AssistantPanel({
             placeholder={t('placeholder')}
             aria-invalid={tooLong}
             aria-describedby={describedBy}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => changeDraft(event.target.value)}
             onKeyDown={handleInputKeyDown}
             className={`block min-h-10 w-full resize-none rounded-xl border px-3 py-2 text-sm leading-relaxed placeholder-gray-400 transition-colors focus:outline-none focus:ring-2 [unicode-bidi:plaintext] ${
               tooLong
@@ -246,6 +372,29 @@ export default function AssistantPanel({
                 : 'border-gray-300 bg-white hover:border-gray-400 focus:border-sky-400 focus:ring-sky-400/20'
             }`}
           />
+          {voice.supported && (
+            <button
+              type="button"
+              onClick={toggleRecording}
+              disabled={voice.phase === 'requesting' || voice.transcribing}
+              aria-pressed={voice.phase === 'recording'}
+              aria-label={voice.phase === 'recording' ? t('micStop') : t('micStart')}
+              title={voice.phase === 'recording' ? t('micStop') : t('micStart')}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
+                voice.phase === 'recording'
+                  ? 'bg-red-600 text-white hover:bg-red-700'
+                  : 'text-[#8F9BB3] hover:bg-gray-100 hover:text-gray-600 disabled:hover:bg-transparent'
+              }`}
+            >
+              {voice.phase === 'recording' ? (
+                <Square size={16} fill="currentColor" aria-hidden="true" />
+              ) : voice.transcribing ? (
+                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Mic size={18} aria-hidden="true" />
+              )}
+            </button>
+          )}
           <button
             type="submit"
             disabled={!canSend}

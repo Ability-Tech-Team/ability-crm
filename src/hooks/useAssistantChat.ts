@@ -15,6 +15,7 @@ import {
   restoreAssistantChat,
   retryableEntry,
   serializeAssistantChat,
+  type AssistantInputMode,
 } from '@/src/lib/assistantChat';
 import { runAfterCommit } from '@/src/lib/runAfterCommit';
 import { sendAssistantMessage } from '@/src/services/assistant';
@@ -66,12 +67,23 @@ export function useAssistantChat(employeeId: string) {
   }, []);
 
   const deliver = useCallback(
-    async (userEntryId: string, text: string, sessionId: string) => {
+    async (
+      userEntryId: string,
+      text: string,
+      sessionId: string,
+      inputMode: AssistantInputMode,
+    ) => {
       const controller = new AbortController();
       live.current.controller = controller;
       try {
         const reply = await sendAssistantMessage(
-          { session_id: sessionId, message: text, ui_lang: assistantLanguageOf(locale) },
+          {
+            session_id: sessionId,
+            message: text,
+            ui_lang: assistantLanguageOf(locale),
+            // A typed message sends what it always did.
+            ...(inputMode === 'voice' && { input_mode: inputMode }),
+          },
           controller.signal,
         );
         if (!controller.signal.aborted) {
@@ -82,6 +94,7 @@ export function useAssistantChat(employeeId: string) {
             sessionId,
             answer: reply.answer,
             scope: reply.scope,
+            links: reply.links,
           });
         }
       } catch {
@@ -101,26 +114,40 @@ export function useAssistantChat(employeeId: string) {
   const pending = isAssistantPending(state);
   const retryable = retryableEntry(state);
 
-  /** Sends `raw`; false when it can't be sent now (empty, too long, or busy). */
+  /**
+   * Sends `raw`; false when it can't be sent now (empty, too long, or busy).
+   * `voice` when any of its text came from a recording since the last send.
+   */
   const send = useCallback(
-    (raw: string): boolean => {
+    (raw: string, inputMode: AssistantInputMode = 'text'): boolean => {
       const { text, problem } = checkAssistantMessage(raw);
       if (problem || pending || live.current.controller) return false;
       const sessionId = state.sessionId ?? createAssistantId();
       const id = createAssistantId();
-      dispatch({ type: 'send', id, text, sessionId });
-      void deliver(id, text, sessionId);
+      dispatch({ type: 'send', id, text, sessionId, inputMode });
+      void deliver(id, text, sessionId, inputMode);
       return true;
     },
     [deliver, pending, state.sessionId],
   );
 
-  /** Sends the last failed message again, with the same chat id. */
+  /** Sends the last failed message again, with the same chat id and input mode. */
   const retry = useCallback(() => {
     if (!retryable || !state.sessionId || live.current.controller) return;
     dispatch({ type: 'retry', userEntryId: retryable.id });
-    void deliver(retryable.id, retryable.text, state.sessionId);
+    void deliver(retryable.id, retryable.text, state.sessionId, retryable.inputMode);
   }, [deliver, retryable, state.sessionId]);
+
+  /**
+   * The chat's id for a recording: a chat without one gets it now, stored at
+   * once, so the message that follows uses the same id.
+   */
+  const ensureSessionId = useCallback((): string => {
+    if (state.sessionId) return state.sessionId;
+    const sessionId = createAssistantId();
+    dispatch({ type: 'begin-session', sessionId });
+    return sessionId;
+  }, [state.sessionId]);
 
   /** Forgets the chat: a new chat id and no messages. The old one can't be reopened. */
   const startNewChat = useCallback(() => {
@@ -147,6 +174,7 @@ export function useAssistantChat(employeeId: string) {
     announcement,
     send,
     retry,
+    ensureSessionId,
     startNewChat,
     setOpen,
   };

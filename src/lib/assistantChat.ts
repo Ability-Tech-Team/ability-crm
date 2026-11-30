@@ -4,9 +4,10 @@ import { z } from 'zod';
  * The CRM assistant chat (`src/components/assistant/`): its state, how it is
  * kept in `sessionStorage`, and how an answer is shown. Pure, so it is tested
  * without a browser. The spec is the assistant's
- * `ability-crm-assistant/docs/frontend/assistant-chat-spec.md`; the browser
- * talks only to this app's `POST /api/assistant/chat`
- * (`src/lib/assistantProxy.ts`).
+ * `ability-crm-assistant/docs/frontend/assistant-chat-spec.md`, changed by its
+ * `docs/frontend/modifications.md` (voice input, page links), which wins; the
+ * browser talks only to this app's `POST /api/assistant/chat` and
+ * `POST /api/assistant/transcribe` (`src/lib/assistantProxy.ts`).
  *
  * Employees have no chat history: a chat lives as long as the browser tab, in
  * `sessionStorage` under the employee's id, and logout clears it.
@@ -28,6 +29,22 @@ export const ASSISTANT_SCOPES = [
 export type AssistantScope = (typeof ASSISTANT_SCOPES)[number];
 export type AssistantLanguage = 'en' | 'ar';
 
+/** Typed, or spoken into the mic (and maybe edited) before Send. */
+export const ASSISTANT_INPUT_MODES = ['text', 'voice'] as const;
+export type AssistantInputMode = (typeof ASSISTANT_INPUT_MODES)[number];
+
+/**
+ * A CRM page an answer names: `text` is an exact piece of the answer (its
+ * `**` included), `href` the page's address in the employee's own menu,
+ * without the locale.
+ */
+export type AssistantLink = { text: string; href: string };
+
+/** A recording stops by itself after a minute. */
+export const ASSISTANT_VOICE_MAX_MS = 60_000;
+/** The assistant's limit for one recording. */
+export const ASSISTANT_AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+
 /**
  * Why a message got no answer: the assistant couldn't be asked or didn't
  * answer (`unavailable`), or it answered with its own error text
@@ -40,12 +57,15 @@ export type AssistantUserEntry = {
   role: 'user';
   text: string;
   status: 'pending' | 'sent' | 'failed';
+  /** Kept so Try again sends the message as it was first sent. */
+  inputMode: AssistantInputMode;
 };
 export type AssistantAnswerEntry = {
   id: string;
   role: 'assistant';
   text: string;
   scope: AssistantScope;
+  links: AssistantLink[];
 };
 export type AssistantErrorEntry = {
   id: string;
@@ -62,7 +82,10 @@ export type AssistantEntry =
   | AssistantErrorEntry;
 
 export type AssistantChatState = {
-  /** Made when the chat's first message is sent; null for a new chat. */
+  /**
+   * Made when the chat's first message or first recording is sent, whichever
+   * comes first; null for a new chat.
+   */
   sessionId: string | null;
   entries: AssistantEntry[];
   open: boolean;
@@ -84,7 +107,15 @@ export type AssistantChatAction =
   | { type: 'restore'; key: string; chat: StoredAssistantChat }
   | { type: 'open' }
   | { type: 'close' }
-  | { type: 'send'; id: string; text: string; sessionId: string }
+  | { type: 'begin-session'; sessionId: string }
+  | {
+      type: 'send';
+      id: string;
+      text: string;
+      sessionId: string;
+      /** `text` when left out. */
+      inputMode?: AssistantInputMode;
+    }
   | {
       type: 'reply';
       id: string;
@@ -92,6 +123,8 @@ export type AssistantChatAction =
       sessionId: string;
       answer: string;
       scope: AssistantScope;
+      /** None when left out. */
+      links?: AssistantLink[];
     }
   | {
       type: 'fail';
@@ -133,6 +166,12 @@ export function assistantChatReducer(
       return state.open ? state : { ...state, open: true };
     case 'close':
       return state.open ? { ...state, open: false } : state;
+    case 'begin-session':
+      // A recording sent before the chat's first message: the chat gets its id
+      // now, and the message that follows uses it.
+      return state.sessionId === null
+        ? { ...state, sessionId: action.sessionId }
+        : state;
     case 'send': {
       if (isAssistantPending(state)) return state;
       if (state.sessionId !== null && state.sessionId !== action.sessionId) {
@@ -143,7 +182,13 @@ export function assistantChatReducer(
         sessionId: action.sessionId,
         entries: [
           ...state.entries,
-          { id: action.id, role: 'user', text: action.text, status: 'pending' },
+          {
+            id: action.id,
+            role: 'user',
+            text: action.text,
+            status: 'pending',
+            inputMode: action.inputMode ?? 'text',
+          },
         ],
       };
     }
@@ -177,6 +222,7 @@ export function assistantChatReducer(
           role: 'assistant',
           text: action.answer,
           scope: action.scope,
+          links: action.links ?? [],
         };
       } else if (action.type === 'reply' && action.answer.trim() !== '') {
         added = {
@@ -248,18 +294,24 @@ export function checkAssistantMessage(raw: string): AssistantMessageCheck {
 
 const STORAGE_VERSION = 1;
 
+const storedLinkSchema = z.object({ text: z.string().min(1), href: z.string().min(1) });
+
+// `inputMode` and `links` came later (modifications.md): a message saved
+// before them is typed and has no links, and still restores.
 const storedEntrySchema = z.discriminatedUnion('role', [
   z.object({
     id: z.string().min(1),
     role: z.literal('user'),
     text: z.string(),
     status: z.enum(['pending', 'sent', 'failed']),
+    inputMode: z.enum(ASSISTANT_INPUT_MODES).catch('text'),
   }),
   z.object({
     id: z.string().min(1),
     role: z.literal('assistant'),
     text: z.string(),
     scope: z.enum(ASSISTANT_SCOPES),
+    links: z.array(storedLinkSchema).catch([]),
   }),
   z.object({
     id: z.string().min(1),
@@ -368,28 +420,132 @@ export function browserSessionStorage(): Storage | null {
 // ---------------------------------------------------------------------------
 // Answers
 
-export type AnswerSegment = { text: string; bold: boolean };
+export type AnswerSegment = {
+  text: string;
+  bold: boolean;
+  /**
+   * Set when the segment is part of a page link. Consecutive segments with the
+   * same `id` are one link (a path of several bold parts, arrows included).
+   */
+  link?: { id: number; href: string };
+};
+
+/**
+ * A link's address is used only when it is a path inside this app: one `/`,
+ * then no second `/` or `\` (both make a link to another host), and no spaces
+ * or control characters. Anything else (`//host`, `http:`, `javascript:`, an
+ * empty value) is shown as plain text.
+ */
+export function isSafeAssistantHref(href: string): boolean {
+  return /^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/.test(href);
+}
+
+/**
+ * The address the app's locale-aware `Link` takes: the menu's `href`, without
+ * a locale should one ever come with it, so it is never prefixed twice.
+ */
+export function assistantHrefPath(href: string): string {
+  return href.replace(/^\/(?:en|ar)(?=\/|$)/, '') || '/';
+}
+
+type LinkRange = { start: number; end: number; id: number; href: string };
+
+/**
+ * Where each link's text appears in the answer: every occurrence, longer texts
+ * first, never overlapping another, never across a line break. A link with an
+ * unsafe address, or a text the answer doesn't contain, gives none.
+ */
+function findLinkRanges(text: string, links: readonly AssistantLink[]): LinkRange[] {
+  const usable = links
+    .filter(
+      (link) =>
+        typeof link?.text === 'string' &&
+        typeof link?.href === 'string' &&
+        link.text.length > 0 &&
+        !/[\r\n]/.test(link.text) &&
+        isSafeAssistantHref(link.href),
+    )
+    .sort((a, b) => b.text.length - a.text.length);
+
+  const ranges: LinkRange[] = [];
+  for (const link of usable) {
+    let from = 0;
+    for (;;) {
+      const start = text.indexOf(link.text, from);
+      if (start === -1) break;
+      const end = start + link.text.length;
+      if (!ranges.some((range) => start < range.end && range.start < end)) {
+        ranges.push({ start, end, id: 0, href: link.href });
+      }
+      from = start + 1;
+    }
+  }
+  return ranges
+    .sort((a, b) => a.start - b.start)
+    .map((range, id) => ({ ...range, id }));
+}
 
 /**
  * An answer as lines of plain and bold text. The assistant writes plain text
  * with line breaks and `**bold**`; nothing in it is HTML, and it is shown as
  * text. A `**` without its closing pair stays as written, and bold never
  * crosses a line.
+ *
+ * With `links`, every place a link's text appears is marked as that link,
+ * whether the text is one bold span, several with arrows between them, or
+ * plain words. The `**` around a linked bold span disappear as everywhere.
  */
-export function parseAssistantAnswer(text: string): AnswerSegment[][] {
-  return text.split(/\r?\n/).map((line) => {
+export function parseAssistantAnswer(
+  text: string,
+  links: readonly AssistantLink[] = [],
+): AnswerSegment[][] {
+  const ranges = links.length ? findLinkRanges(text, links) : [];
+  const lines: AnswerSegment[][] = [];
+  const linePattern = /\r?\n/g;
+  let lineStart = 0;
+
+  const pushLine = (line: string, offset: number) => {
     const segments: AnswerSegment[] = [];
+    // A run of the answer as it is shown, at `start` in the whole answer.
+    const add = (shown: string, start: number, bold: boolean) => {
+      let at = 0;
+      while (at < shown.length) {
+        const position = start + at;
+        const range = ranges.find((item) => item.start <= position && position < item.end);
+        const next = range
+          ? Math.min(shown.length, range.end - start)
+          : Math.min(
+              shown.length,
+              ...ranges
+                .filter((item) => item.start > position)
+                .map((item) => item.start - start),
+            );
+        const piece: AnswerSegment = { text: shown.slice(at, next), bold };
+        if (range) piece.link = { id: range.id, href: range.href };
+        segments.push(piece);
+        at = next;
+      }
+    };
+
     const pattern = /\*\*(.+?)\*\*/g;
     let last = 0;
     for (const match of line.matchAll(pattern)) {
       const start = match.index ?? 0;
-      if (start > last) segments.push({ text: line.slice(last, start), bold: false });
-      segments.push({ text: match[1], bold: true });
+      if (start > last) add(line.slice(last, start), offset + last, false);
+      add(match[1], offset + start + 2, true);
       last = start + match[0].length;
     }
-    if (last < line.length) segments.push({ text: line.slice(last), bold: false });
-    return segments;
-  });
+    if (last < line.length) add(line.slice(last), offset + last, false);
+    lines.push(segments);
+  };
+
+  for (const match of text.matchAll(linePattern)) {
+    const end = match.index ?? 0;
+    pushLine(text.slice(lineStart, end), lineStart);
+    lineStart = end + match[0].length;
+  }
+  pushLine(text.slice(lineStart), lineStart);
+  return lines;
 }
 
 /**
@@ -410,4 +566,73 @@ export function assistantAnswerPlainText(text: string): string {
   return parseAssistantAnswer(text)
     .map((segments) => segments.map((segment) => segment.text).join(''))
     .join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Voice input
+
+/**
+ * The recording formats to try, in order: Chrome, Edge and Firefox record
+ * webm, Safari mp4. The file name tells the assistant the same as the type.
+ */
+const RECORDING_FORMATS = [
+  { mimeType: 'audio/webm;codecs=opus', fileName: 'voice.webm' },
+  { mimeType: 'audio/mp4', fileName: 'voice.mp4' },
+  { mimeType: 'audio/ogg;codecs=opus', fileName: 'voice.ogg' },
+] as const;
+
+export type RecordingFormat = { mimeType: string; fileName: string };
+
+/** The first format this browser records, or null to let it choose. */
+export function pickRecordingFormat(
+  isTypeSupported: (type: string) => boolean,
+): RecordingFormat | null {
+  for (const format of RECORDING_FORMATS) {
+    try {
+      if (isTypeSupported(format.mimeType)) return { ...format };
+    } catch {
+      // A browser that throws here doesn't record this type.
+    }
+  }
+  return null;
+}
+
+/** A file name matching a recording's type (`audio/webm;codecs=opus` → `voice.webm`). */
+export function recordingFileName(type: string): string {
+  const base = type.split(';')[0].trim().toLowerCase();
+  switch (base) {
+    case 'audio/mp4':
+    case 'audio/x-m4a':
+      return 'voice.mp4';
+    case 'audio/ogg':
+      return 'voice.ogg';
+    case 'audio/wav':
+    case 'audio/x-wav':
+      return 'voice.wav';
+    case 'audio/mpeg':
+      return 'voice.mp3';
+    case 'audio/aac':
+      return 'voice.aac';
+    case 'audio/flac':
+      return 'voice.flac';
+    default:
+      return 'voice.webm';
+  }
+}
+
+/** The input box after a transcript: after any text already there, with a space. */
+export function appendTranscript(draft: string, transcript: string): string {
+  const text = transcript.trim();
+  if (!text) return draft;
+  if (!draft.trim()) return text;
+  return /\s$/.test(draft) ? `${draft}${text}` : `${draft} ${text}`;
+}
+
+/** The recording's running time, `0:00` to `1:00`. */
+export function formatVoiceTimer(elapsedMs: number): string {
+  const seconds = Math.min(
+    Math.floor(ASSISTANT_VOICE_MAX_MS / 1000),
+    Math.max(0, Math.floor(elapsedMs / 1000)),
+  );
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
