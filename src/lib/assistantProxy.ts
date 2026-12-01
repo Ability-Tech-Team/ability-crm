@@ -6,6 +6,7 @@ import {
   ASSISTANT_INPUT_MODES,
   ASSISTANT_MESSAGE_MAX,
   ASSISTANT_SCOPES,
+  readAssistantLinks,
   type AssistantLink,
 } from './assistantChat';
 
@@ -114,8 +115,13 @@ export type AssistantRouteOptions = {
 };
 
 export type TranscribeRouteInput = Omit<AssistantRouteInput, 'body'> & {
-  /** The request body, parsed as multipart/form-data (null when it isn't). */
-  form: FormData | null;
+  /**
+   * Reads the request body as multipart/form-data: null when it isn't,
+   * `too_large` when it is longer than a recording can be. Called only once
+   * the API has accepted the caller, so nobody else makes this server read
+   * an upload.
+   */
+  readForm: () => Promise<FormData | null | 'too_large'>;
 };
 
 export type TranscribeRouteOptions = Omit<AssistantRouteOptions, 'assistantTimeoutMs'> & {
@@ -139,16 +145,14 @@ const bodySchema = z.object({
   input_mode: z.enum(ASSISTANT_INPUT_MODES).optional(),
 });
 
-const linkSchema = z.object({ text: z.string().min(1), href: z.string().min(1) });
-
 const replySchema = z.object({
   session_id: z.string().min(1),
   answer: z.string(),
   scope: z.enum(ASSISTANT_SCOPES),
   // Pages the answer names (modifications.md, modification 2). An older
-  // assistant sends none, and a list it can't read only costs the links,
+  // assistant sends none, and a link it can't read only costs that link,
   // never the answer.
-  links: z.array(linkSchema).catch([]),
+  links: z.unknown().optional().transform(readAssistantLinks),
 });
 
 const transcribeFormSchema = z.object({
@@ -430,22 +434,10 @@ export async function handleAssistantTranscribe(
   // assistant's speech quota.
   if (!input.apiBaseUrl) return transcribeFailed(401, 'unauthorized');
 
-  // 2. The body: the recording, the chat's id, and the language. A user id or
-  // name in it is ignored.
-  const audio = input.form?.get('audio');
-  if (!(audio instanceof File) || audio.size === 0) {
-    return transcribeFailed(400, 'invalid_request');
-  }
-  const fields = transcribeFormSchema.safeParse({
-    session_id: input.form?.get('session_id'),
-    ui_lang: input.form?.get('ui_lang'),
-  });
-  if (!fields.success) return transcribeFailed(400, 'invalid_request');
-  if (audio.size > ASSISTANT_AUDIO_MAX_BYTES) return transcribeFailed(413, 'too_large');
-  const { session_id, ui_lang } = fields.data;
-
-  // 3. Who is asking. The menu isn't forwarded (transcription doesn't depend
-  // on permissions), but reading it is how the API accepts the token.
+  // 2. Who is asking, before the recording is read: the Portal's cookie is
+  // only display data, and the API's acceptance of the token (the menu read)
+  // is what proves the caller. The menu isn't forwarded: transcription doesn't
+  // depend on permissions.
   const caller = await checkAssistantCaller(
     { apiBaseUrl: input.apiBaseUrl, apiToken: input.apiToken, assistantUrl: input.assistantUrl },
     { fetchImpl, menuTimeoutMs: options.menuTimeoutMs, report },
@@ -458,14 +450,35 @@ export async function handleAssistantTranscribe(
     return transcribeFailed(502, 'transcription_unavailable');
   }
 
+  // 3. The body: the recording, the chat's id, and the language. A user id or
+  // name in it is ignored.
+  let form: FormData | null | 'too_large';
+  try {
+    form = await input.readForm();
+  } catch {
+    form = null;
+  }
+  if (form === 'too_large') return transcribeFailed(413, 'too_large');
+  const audio = form?.get('audio');
+  if (!(audio instanceof File) || audio.size === 0) {
+    return transcribeFailed(400, 'invalid_request');
+  }
+  const fields = transcribeFormSchema.safeParse({
+    session_id: form?.get('session_id'),
+    ui_lang: form?.get('ui_lang'),
+  });
+  if (!fields.success) return transcribeFailed(400, 'invalid_request');
+  if (audio.size > ASSISTANT_AUDIO_MAX_BYTES) return transcribeFailed(413, 'too_large');
+  const { session_id, ui_lang } = fields.data;
+
   // 4. The assistant: the recording as the browser made it (type and name
   // unchanged), with the employee from the session.
-  const form = new FormData();
-  form.append('audio', audio, audio.name);
-  form.append('user_id', caller.claims.userId);
-  form.append('session_id', session_id);
-  if (caller.claims.userName) form.append('user_name', caller.claims.userName);
-  form.append('ui_lang', ui_lang);
+  const upstream = new FormData();
+  upstream.append('audio', audio, audio.name);
+  upstream.append('user_id', caller.claims.userId);
+  upstream.append('session_id', session_id);
+  if (caller.claims.userName) upstream.append('user_name', caller.claims.userName);
+  upstream.append('ui_lang', ui_lang);
 
   const signal = AbortSignal.timeout(options.transcribeTimeoutMs ?? ASSISTANT_TRANSCRIBE_TIMEOUT_MS);
   let response: Response;
@@ -473,7 +486,7 @@ export async function handleAssistantTranscribe(
     response = await fetchImpl(joinUrl(caller.assistantUrl, '/transcribe'), {
       method: 'POST',
       headers: { Accept: 'application/json' },
-      body: form,
+      body: upstream,
       cache: 'no-store',
       redirect: 'manual',
       signal,

@@ -4,8 +4,8 @@ import { Fragment, type MouseEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/src/i18n/navigation';
+import { normalizeAppPathname } from '@/src/lib/currentUserPrivileges';
 import {
-  assistantHrefPath,
   parseAssistantAnswer,
   type AnswerSegment,
   type AssistantEntry,
@@ -79,7 +79,8 @@ export function AssistantAnswerText({
             group.href ? (
               <Link
                 key={part}
-                href={assistantHrefPath(group.href)}
+                // Without a stray locale, so `Link` never adds it twice.
+                href={normalizeAppPathname(group.href)}
                 onClick={handleClick}
                 className={LINK}
               >

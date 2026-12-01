@@ -82,6 +82,8 @@ export default function AssistantPanel({
   const noteId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const cancelMicRef = useRef<HTMLButtonElement>(null);
   const follow = useRef(true);
   const [draft, setDraft] = useState('');
   const [confirmingNewChat, setConfirmingNewChat] = useState(false);
@@ -100,14 +102,20 @@ export default function AssistantPanel({
     },
     getSessionId: onVoiceSession,
   });
-  const { cancel: cancelRecording, clearNotice: clearVoiceNotice } = voice;
+  const { cancel: cancelVoice, clearNotice: clearVoiceNotice } = voice;
 
   const length = draft.trim().length;
   const tooLong = length > ASSISTANT_MESSAGE_MAX;
   const showCounter = length >= ASSISTANT_COUNTER_FROM;
   // Not while recording, nor in the moment its text is on the way.
+  // The mic is "on" from the browser's permission prompt until it stops.
+  const micOn = voice.recording;
   const canSend =
-    length > 0 && !tooLong && !pending && !voice.recording && !voice.transcribing;
+    length > 0 &&
+    !tooLong &&
+    !pending &&
+    voice.phase !== 'recording' &&
+    !voice.transcribing;
 
   // Opening: the input gets the focus and the newest message is in view.
   useEffect(() => {
@@ -141,8 +149,8 @@ export default function AssistantPanel({
 
   // Closing the panel throws a recording away; nothing is sent.
   useEffect(() => {
-    if (!open) cancelRecording();
-  }, [open, cancelRecording]);
+    if (!open) cancelVoice();
+  }, [open, cancelVoice]);
 
   const trackScroll = () => {
     const list = listRef.current;
@@ -167,9 +175,22 @@ export default function AssistantPanel({
     clearVoiceNotice();
   };
 
+  // One button: start, then stop and send. While the browser still asks for
+  // the microphone, stopping throws the attempt away. While the text is on
+  // its way it does nothing, but keeps the keyboard focus (aria-disabled).
   const toggleRecording = () => {
+    if (voice.transcribing) return;
     if (voice.phase === 'recording') voice.stop();
+    else if (voice.phase === 'requesting') voice.cancel();
     else void voice.start();
+  };
+
+  // Cancel disappears with the recording: the focus goes to the mic button,
+  // not to the page.
+  const cancelRecording = () => {
+    const refocus = document.activeElement === cancelMicRef.current;
+    voice.cancel();
+    if (refocus) micRef.current?.focus();
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -191,7 +212,7 @@ export default function AssistantPanel({
       event.stopPropagation();
       // While recording, Escape throws the recording away and nothing else.
       if (voice.recording) {
-        voice.cancel();
+        cancelRecording();
         return;
       }
       onClose();
@@ -345,7 +366,8 @@ export default function AssistantPanel({
               </span>
               <button
                 type="button"
-                onClick={voice.cancel}
+                ref={cancelMicRef}
+                onClick={cancelRecording}
                 className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <X size={14} aria-hidden="true" />
@@ -375,18 +397,19 @@ export default function AssistantPanel({
           {voice.supported && (
             <button
               type="button"
+              ref={micRef}
               onClick={toggleRecording}
-              disabled={voice.phase === 'requesting' || voice.transcribing}
-              aria-pressed={voice.phase === 'recording'}
-              aria-label={voice.phase === 'recording' ? t('micStop') : t('micStart')}
-              title={voice.phase === 'recording' ? t('micStop') : t('micStart')}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
-                voice.phase === 'recording'
+              aria-disabled={voice.transcribing || undefined}
+              aria-pressed={micOn}
+              aria-label={micOn ? t('micStop') : t('micStart')}
+              title={micOn ? t('micStop') : t('micStart')}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ${
+                micOn
                   ? 'bg-red-600 text-white hover:bg-red-700'
-                  : 'text-[#8F9BB3] hover:bg-gray-100 hover:text-gray-600 disabled:hover:bg-transparent'
+                  : 'text-[#8F9BB3] hover:bg-gray-100 hover:text-gray-600 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[#8F9BB3]'
               }`}
             >
-              {voice.phase === 'recording' ? (
+              {micOn ? (
                 <Square size={16} fill="currentColor" aria-hidden="true" />
               ) : voice.transcribing ? (
                 <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />

@@ -48,6 +48,8 @@ export interface OwnerRelativeRequest {
   relative_identification_id: string | null;
   payload: OwnerRelativeRequestPayload | null;
   request_status_id: number | null;
+  /** Why the request was rejected; the owner sees it in the community app. */
+  reject_reason: string | null;
   /** Request source (`request_from_id`); replaced `from_app`. */
   request_from_id: number | null;
   is_active: number;
@@ -130,20 +132,45 @@ export async function getOwnerRelativeRequests(
   return { requests, totalCount };
 }
 
+// The request's own project goes with each action, so the Super Admin's
+// action reaches it whichever project the header shows; the API ignores it
+// for everyone else (`writeProjectId`).
+
 export async function acceptOwnerRelativeRequest(
   id: number | string,
+  projectId?: number | null,
 ): Promise<void> {
-  await api.post(`/customers/owner-relative-requests/${id}/accept`, {});
+  await api.post(
+    `/customers/owner-relative-requests/${id}/accept`,
+    projectScopeParam(projectId),
+  );
 }
 
+/** The longest reject reason the API takes (`RejectOwnerRelativeRequestDto`). */
+export const RELATIVE_REQUEST_REJECT_REASON_MAX_LENGTH = 255;
+
+/**
+ * `POST /customers/owner-relative-requests/:id/reject` with the reason, which
+ * is stored on the request and sent to the owner in the community app's
+ * notification.
+ */
 export async function rejectOwnerRelativeRequest(
   id: number | string,
+  reason: string,
+  projectId?: number | null,
 ): Promise<void> {
-  await api.post(`/customers/owner-relative-requests/${id}/reject`, {});
+  await api.post(`/customers/owner-relative-requests/${id}/reject`, {
+    reason: reason.trim(),
+    ...projectScopeParam(projectId),
+  });
 }
 
 export async function revertAcceptOwnerRelativeRequest(
   id: number | string,
+  projectId?: number | null,
 ): Promise<void> {
-  await api.post(`/customers/owner-relative-requests/${id}/revert-accept`, {});
+  await api.post(
+    `/customers/owner-relative-requests/${id}/revert-accept`,
+    projectScopeParam(projectId),
+  );
 }

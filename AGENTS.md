@@ -145,11 +145,12 @@ the workspace instead of assuming it exists.
     its older spec):**
     - Voice input: a mic button records up to 60 s
       (`src/lib/assistantVoice.ts`, `src/hooks/useAssistantVoice.ts`).
-      `src/app/api/assistant/transcribe/route.ts` refuses over 5 MB, makes
-      the same caller check as the chat (the menu read), and calls
-      `POST {CRM_ASSISTANT_URL}/transcribe` (30 s). The text only fills the
-      input box, and the message then goes with `input_mode: "voice"`. Audio
-      is never stored or logged.
+      `src/app/api/assistant/transcribe/route.ts` makes the chat's caller
+      check (the API's menu read) before it reads the upload. It then refuses
+      over 5 MB and calls `POST {CRM_ASSISTANT_URL}/transcribe` (30 s). The
+      recorder uses 48 kbps, so a minute is about 360 KB. The text only fills
+      the input box, and the message then goes with `input_mode: "voice"`.
+      Audio is never stored or logged.
     - Page links: the chat's reply carries `links`. Answers link those
       texts with next-intl's `Link` (locale added, client-side), and only
       single-`/` paths are used.

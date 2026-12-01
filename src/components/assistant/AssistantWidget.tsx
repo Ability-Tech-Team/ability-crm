@@ -13,15 +13,12 @@ const AssistantPanel = dynamic(() => import('./AssistantPanel'), {
   ssr: false,
 });
 
-/** Below Tailwind's `sm`, the panel fills the screen (AssistantPanel). */
-const PANEL_FILLS_SCREEN_BELOW_PX = 640;
-
 /**
- * The CRM assistant on every signed-in page: a round button on the
- * inline-end corner (right in English, left in Arabic) that opens the chat.
- * Mounted once in the app shell, so the chat survives moving between pages;
- * `sessionStorage` keeps it across a refresh.
+ * The panel fills the screen below Tailwind's `sm` (40rem, AssistantPanel's
+ * `sm:` classes); the same query, so a larger browser font changes both.
  */
+const PANEL_FILLS_SCREEN = '(width < 40rem)';
+
 export default function AssistantWidget() {
   const t = useTranslations('assistant');
   const { details } = useSession();
@@ -52,10 +49,11 @@ export default function AssistantWidget() {
   };
 
   // A page link in an answer opens the page behind the panel. Beside the
-  // page the panel stays open; filling a small screen, it gets out of the way
-  // (without taking the focus back to the button: the page has it now).
+  // page the panel stays open; filling a small screen, it closes as the close
+  // button does: it stays mounted (the draft survives) and the focus goes to
+  // the chat button rather than being lost with the hidden panel.
   const followLink = () => {
-    if (window.innerWidth < PANEL_FILLS_SCREEN_BELOW_PX) chat.setOpen(false);
+    if (window.matchMedia(PANEL_FILLS_SCREEN).matches) close();
   };
 
   const panelMounted = chat.open || panelUsed;

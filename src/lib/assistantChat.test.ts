@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeAppPathname } from './currentUserPrivileges';
 import {
   appendTranscript,
   assistantAnswerPlainText,
   assistantChatReducer,
-  assistantHrefPath,
   assistantLanguageOf,
   assistantStorageKey,
   checkAssistantMessage,
@@ -15,6 +15,7 @@ import {
   isSafeAssistantHref,
   parseAssistantAnswer,
   pickRecordingFormat,
+  readAssistantLinks,
   recordingFileName,
   restoreAssistantChat,
   retryableEntry,
@@ -332,6 +333,10 @@ describe('page links in answers (modifications.md, modification 2)', () => {
     ['a relative path', 'invoices/create'],
     ['an empty href', ''],
     ['a space', '/invoices create'],
+    ['a .. segment', '/../api/media'],
+    ['a . segment', '/./invoices'],
+    ['an encoded ..', '/%2e%2e/api/media'],
+    ['an encoded /', '/%2Fevil.example'],
   ])('shows the text without a link for %s', (_name, href) => {
     const answer = 'Go to **Invoices**.';
     expect(parseAssistantAnswer(answer, [{ text: '**Invoices**', href }])).toEqual(parseAssistantAnswer(answer));
@@ -363,10 +368,20 @@ describe('page links in answers (modifications.md, modification 2)', () => {
     expect(isSafeAssistantHref('//x')).toBe(false);
     expect(isSafeAssistantHref('/\\x')).toBe(false);
     expect(isSafeAssistantHref('/a\nb')).toBe(false);
-    expect(assistantHrefPath('/invoices/create')).toBe('/invoices/create');
-    expect(assistantHrefPath('/en/invoices/create')).toBe('/invoices/create');
-    expect(assistantHrefPath('/ar')).toBe('/');
-    expect(assistantHrefPath('/arrivals')).toBe('/arrivals');
+    expect(isSafeAssistantHref('/tickets/search?q=../x')).toBe(true);
+    expect(isSafeAssistantHref('/a..b/c')).toBe(true);
+    // The address Link gets (the app's own helper): no stray locale.
+    expect(normalizeAppPathname('/invoices/create')).toBe('/invoices/create');
+    expect(normalizeAppPathname('/en/invoices/create')).toBe('/invoices/create');
+    expect(normalizeAppPathname('/ar')).toBe('/');
+    expect(normalizeAppPathname('/arrivals')).toBe('/arrivals');
+  });
+
+  it('reads links one by one, dropping only the unreadable ones', () => {
+    const good = { text: '**Tickets**', href: '/tickets/add' };
+    expect(readAssistantLinks([good, { text: '**Units**' }, 'x', null, { ...good, extra: 1 }])).toEqual([good, good]);
+    expect(readAssistantLinks(undefined)).toEqual([]);
+    expect(readAssistantLinks('broken')).toEqual([]);
   });
 });
 

@@ -44,6 +44,26 @@ export type AssistantLink = { text: string; href: string };
 export const ASSISTANT_VOICE_MAX_MS = 60_000;
 /** The assistant's limit for one recording. */
 export const ASSISTANT_AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * Plenty for speech, and a minute stays near 360 KB: well under the 5 MB
+ * limit and a reverse proxy's common 1 MB default. Browsers default higher.
+ */
+export const ASSISTANT_VOICE_BITS_PER_SECOND = 48_000;
+
+const linkSchema = z.object({ text: z.string().min(1), href: z.string().min(1) });
+
+/**
+ * The usable links of a reply or a saved message: a list of `{ text, href }`,
+ * other fields left out. One unreadable item is dropped on its own; anything
+ * that isn't a list (an older assistant, a message saved before links) is none.
+ */
+export function readAssistantLinks(value: unknown): AssistantLink[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const link = linkSchema.safeParse(item);
+    return link.success ? [link.data] : [];
+  });
+}
 
 /**
  * Why a message got no answer: the assistant couldn't be asked or didn't
@@ -294,8 +314,6 @@ export function checkAssistantMessage(raw: string): AssistantMessageCheck {
 
 const STORAGE_VERSION = 1;
 
-const storedLinkSchema = z.object({ text: z.string().min(1), href: z.string().min(1) });
-
 // `inputMode` and `links` came later (modifications.md): a message saved
 // before them is typed and has no links, and still restores.
 const storedEntrySchema = z.discriminatedUnion('role', [
@@ -311,7 +329,7 @@ const storedEntrySchema = z.discriminatedUnion('role', [
     role: z.literal('assistant'),
     text: z.string(),
     scope: z.enum(ASSISTANT_SCOPES),
-    links: z.array(storedLinkSchema).catch([]),
+    links: z.unknown().optional().transform(readAssistantLinks),
   }),
   z.object({
     id: z.string().min(1),
@@ -431,21 +449,17 @@ export type AnswerSegment = {
 };
 
 /**
- * A link's address is used only when it is a path inside this app: one `/`,
- * then no second `/` or `\` (both make a link to another host), and no spaces
- * or control characters. Anything else (`//host`, `http:`, `javascript:`, an
- * empty value) is shown as plain text.
+ * A link's address is used only when it is a page path inside this app: one
+ * `/`, then no second `/` or `\` (both make a link to another host), no
+ * spaces or control characters, no `.` or `..` segment (which would climb out
+ * of the locale, to `/api/...`), and no encoded `/`, `\` or `.`. Anything else
+ * (`//host`, `http:`, `javascript:`, an empty value) is shown as plain text.
  */
 export function isSafeAssistantHref(href: string): boolean {
-  return /^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/.test(href);
-}
-
-/**
- * The address the app's locale-aware `Link` takes: the menu's `href`, without
- * a locale should one ever come with it, so it is never prefixed twice.
- */
-export function assistantHrefPath(href: string): string {
-  return href.replace(/^\/(?:en|ar)(?=\/|$)/, '') || '/';
+  if (!/^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/.test(href)) return false;
+  if (/%(?:2f|5c|2e)/i.test(href)) return false;
+  const path = href.split(/[?#]/, 1)[0];
+  return path.split('/').every((segment) => segment !== '.' && segment !== '..');
 }
 
 type LinkRange = { start: number; end: number; id: number; href: string };

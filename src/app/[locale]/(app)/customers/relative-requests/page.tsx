@@ -12,6 +12,9 @@ import Form, {
 } from '@/src/components/Form';
 import DataTable, { type ColumnDef } from '@/src/components/ui/DataTable';
 import MainBox from '@/src/components/ui/MainBox';
+import AddEntryModal, {
+  type ModalField,
+} from '@/src/components/ui/AddEntryModal';
 import Button from '@/src/components/ui/Button';
 import ConfirmModal from '@/src/components/ui/ConfirmModal';
 import FilePreviewDialog, {
@@ -27,6 +30,7 @@ import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
 import {
   acceptOwnerRelativeRequest,
   getOwnerRelativeRequests,
+  RELATIVE_REQUEST_REJECT_REASON_MAX_LENGTH,
   rejectOwnerRelativeRequest,
   revertAcceptOwnerRelativeRequest,
   type OwnerRelativeRequest,
@@ -87,8 +91,7 @@ function formatDateValue(value: string | null | undefined) {
 function getRelativeFullName(row: OwnerRelativeRequest) {
   const first = row.payload?.first_name?.trim();
   const last = row.payload?.last_name?.trim();
-  const joined = [first, last].filter(Boolean).join(' ');
-  return joined || '—';
+  return [first, last].filter(Boolean).join(' ');
 }
 
 function getMediaImages(row: OwnerRelativeRequest) {
@@ -216,21 +219,31 @@ export default function CustomerRelativeRequestsPage() {
     setActionTarget(null);
   };
 
-  const handleConfirmAction = async () => {
-    if (!actionKind || !actionTarget) {
+  // `reason` comes from the reject dialog, which requires it.
+  const handleConfirmAction = async (reason?: string) => {
+    if (!actionKind || !actionTarget || isSubmittingAction) {
+      return;
+    }
+    if (actionKind === 'reject' && !reason?.trim()) {
       return;
     }
 
+    // The request's own project, whichever project the header shows.
+    const projectId = actionTarget.project_id;
     setIsSubmittingAction(true);
     try {
       if (actionKind === 'accept') {
-        await acceptOwnerRelativeRequest(actionTarget.id);
+        await acceptOwnerRelativeRequest(actionTarget.id, projectId);
         toast.success(t('actions.acceptSuccess'));
       } else if (actionKind === 'reject') {
-        await rejectOwnerRelativeRequest(actionTarget.id);
+        await rejectOwnerRelativeRequest(
+          actionTarget.id,
+          reason ?? '',
+          projectId,
+        );
         toast.success(t('actions.rejectSuccess'));
       } else {
-        await revertAcceptOwnerRelativeRequest(actionTarget.id);
+        await revertAcceptOwnerRelativeRequest(actionTarget.id, projectId);
         toast.success(t('actions.undoSuccess'));
       }
       setActionKind(null);
@@ -244,6 +257,21 @@ export default function CustomerRelativeRequestsPage() {
       setIsSubmittingAction(false);
     }
   };
+
+  const rejectFields = useMemo<ModalField[]>(
+    () => [
+      {
+        name: 'reason',
+        label: t('actions.rejectReason'),
+        type: 'textarea',
+        required: true,
+        maxLength: RELATIVE_REQUEST_REJECT_REASON_MAX_LENGTH,
+        placeholder: t('actions.rejectReasonPlaceholder'),
+        hint: t('actions.rejectReasonHint'),
+      },
+    ],
+    [t],
+  );
 
   const statusOptions = useMemo(
     () =>
@@ -349,7 +377,7 @@ export default function CustomerRelativeRequestsPage() {
     {
       id: 'relativeName',
       label: t('columns.relativeName'),
-      cell: (row) => getRelativeFullName(row),
+      cell: (row) => getRelativeFullName(row) || '—',
       alwaysVisible: true,
     },
     {
@@ -417,6 +445,22 @@ export default function CustomerRelativeRequestsPage() {
       ),
     },
     {
+      id: 'rejectReason',
+      label: t('columns.rejectReason'),
+      cell: (row) =>
+        row.reject_reason ? (
+          <span
+            className="block max-w-64 truncate"
+            title={row.reject_reason}
+            dir="auto"
+          >
+            {row.reject_reason}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    {
       id: 'actionBy',
       label: t('columns.actionBy'),
       cell: (row) => row.action_by ?? '—',
@@ -479,6 +523,11 @@ export default function CustomerRelativeRequestsPage() {
   if (!privileges.canAccess || !canRead) {
     return <AccessDenied fallbackHref={privileges.firstAccessibleHref} />;
   }
+
+  const rejectName =
+    actionKind === 'reject' && actionTarget
+      ? getRelativeFullName(actionTarget)
+      : '';
 
   return (
     <div className="p-6 flex flex-col gap-6">
@@ -547,18 +596,19 @@ export default function CustomerRelativeRequestsPage() {
         onCancel={closeAction}
       />
 
-      <ConfirmModal
+      <AddEntryModal
         open={actionKind === 'reject'}
-        title={t('actions.rejectTitle')}
-        message={t('actions.rejectMessage')}
-        confirmLabel={t('actions.reject')}
+        title={
+          rejectName
+            ? t('actions.rejectTitleFor', { name: rejectName })
+            : t('actions.rejectTitle')
+        }
+        fields={rejectFields}
+        initialValues={{ reason: '' }}
+        saveLabel={t('actions.reject')}
         cancelLabel={tForm('cancel')}
-        confirmVariant="danger"
-        isLoading={isSubmittingAction}
-        loadingLabel={t('actions.rejecting')}
-        onConfirm={() => {
-          void handleConfirmAction();
-        }}
+        isSaving={isSubmittingAction}
+        onSave={(values) => handleConfirmAction(values.reason)}
         onCancel={closeAction}
       />
 

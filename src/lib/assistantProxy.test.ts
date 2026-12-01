@@ -320,6 +320,15 @@ describe('the chat route after modifications.md', () => {
     });
   });
 
+  it('drops only a link it can\'t read', async () => {
+    const good = { text: '**Tickets**', href: '/tickets/add' };
+    const { fetchImpl } = fakeFetch({
+      assistant: (body) => Response.json({ session_id: body.session_id, answer: 'ok', scope: 'allowed', links: [good, { text: '**Units**' }] }),
+    });
+    const result = await handleAssistantChat(input(), { fetchImpl });
+    expect(result).toEqual({ status: 200, body: { session_id: SESSION, answer: 'ok', scope: 'allowed', links: [good] } });
+  });
+
   it.each([
     ['no links', undefined],
     ['links that are not a list', 'nope'],
@@ -353,13 +362,26 @@ function transcribeForm(fields: Record<string, string | File | undefined> = {}):
   return form;
 }
 
-const transcribeInput = (overrides: Partial<TranscribeRouteInput> = {}): TranscribeRouteInput => ({
-  form: transcribeForm(),
-  apiBaseUrl: API,
+type TranscribeOverrides = Partial<Omit<TranscribeRouteInput, 'readForm'>> & {
+  form?: FormData | null | 'too_large';
+};
+
+/** The route's input; `readForm` counts how often the body was read. */
+function transcribeInput({ form = transcribeForm(), ...overrides }: TranscribeOverrides = {}) {
+  const reads = { count: 0 };
+  const value: TranscribeRouteInput & { reads: typeof reads } = {
+    readForm: async () => {
+      reads.count += 1;
+      return form;
+    },
+    reads,
+    apiBaseUrl: API,
   apiToken: EMPLOYEE_TOKEN,
-  assistantUrl: ASSISTANT,
-  ...overrides,
-});
+    assistantUrl: ASSISTANT,
+    ...overrides,
+  };
+  return value;
+}
 
 /** A fetch that answers the API's menu route and the assistant's /transcribe. */
 function fakeTranscribeFetch({
@@ -425,20 +447,25 @@ describe('the transcription route', () => {
     expect(new Uint8Array(await forwarded.arrayBuffer())).toEqual(new Uint8Array(await audio.arrayBuffer()));
   });
 
-  it('answers 401 when nobody is signed in, without asking anyone', async () => {
+  it('answers 401 when nobody is signed in, without asking anyone or reading the recording', async () => {
     const { fetchImpl, calls } = fakeTranscribeFetch();
-    const result = await handleAssistantTranscribe(transcribeInput({ apiBaseUrl: null }), { fetchImpl });
+    const request = transcribeInput({ apiBaseUrl: null });
+    const result = await handleAssistantTranscribe(request, { fetchImpl });
     expect(result).toEqual({ status: 401, body: { error: 'unauthorized' } });
     expect(calls).toHaveLength(0);
+    expect(request.reads.count).toBe(0);
   });
 
-  it('answers 401 when the API no longer accepts the token', async () => {
+  it('answers 401 when the API no longer accepts the token, without reading the recording', async () => {
     const { fetchImpl, calls } = fakeTranscribeFetch({
       menu: () => Response.json({ result: { message: 'Unauthorized', message_code: 'AUTH_UNAUTHORIZED' }, success: false, statusCode: 401 }),
     });
-    const result = await handleAssistantTranscribe(transcribeInput(), { fetchImpl });
+    const request = transcribeInput();
+    const result = await handleAssistantTranscribe(request, { fetchImpl });
     expect(result).toEqual({ status: 401, body: { error: 'unauthorized' } });
     expect(calls).toHaveLength(1);
+    // A forged Portal cookie can't make this server read an upload.
+    expect(request.reads.count).toBe(0);
   });
 
   it('answers 403 when the API wants a new password first', async () => {
@@ -461,21 +488,31 @@ describe('the transcription route', () => {
     ['a session_id with other characters', transcribeForm({ session_id: '../x' })],
     ['no ui_lang', transcribeForm({ ui_lang: undefined })],
     ['ui_lang fr', transcribeForm({ ui_lang: 'fr' })],
-  ])('answers 400 for %s, without asking anyone', async (_name, form) => {
+  ])('answers 400 for %s, without calling the assistant', async (_name, form) => {
     const { fetchImpl, calls } = fakeTranscribeFetch();
     const result = await handleAssistantTranscribe(transcribeInput({ form }), { fetchImpl });
     expect(result).toEqual({ status: 400, body: { error: 'invalid_request' } });
-    expect(calls).toHaveLength(0);
+    expect(calls.map((call) => call.url)).toEqual([`${API}/roles/get-role-privileges`]);
   });
 
-  it('refuses a recording over 5 MB with 413 before sending it anywhere', async () => {
+  it('answers 400 when the body can\'t be read as a form', async () => {
+    const { fetchImpl } = fakeTranscribeFetch();
+    const request = transcribeInput();
+    request.readForm = () => Promise.reject(new TypeError('bad multipart'));
+    await expect(handleAssistantTranscribe(request, { fetchImpl })).resolves.toEqual({
+      status: 400,
+      body: { error: 'invalid_request' },
+    });
+  });
+
+  it.each([
+    ['a recording over 5 MB', transcribeForm({ audio: recording(AUDIO_MAX + 1) })],
+    ['a body over the route\'s limit', 'too_large' as const],
+  ])('refuses %s with 413 before sending it to the assistant', async (_name, form) => {
     const { fetchImpl, calls } = fakeTranscribeFetch();
-    const result = await handleAssistantTranscribe(
-      transcribeInput({ form: transcribeForm({ audio: recording(AUDIO_MAX + 1) }) }),
-      { fetchImpl },
-    );
+    const result = await handleAssistantTranscribe(transcribeInput({ form }), { fetchImpl });
     expect(result).toEqual({ status: 413, body: { error: 'too_large' } });
-    expect(calls).toHaveLength(0);
+    expect(calls.map((call) => call.url)).toEqual([`${API}/roles/get-role-privileges`]);
   });
 
   it('accepts a recording of exactly 5 MB', async () => {

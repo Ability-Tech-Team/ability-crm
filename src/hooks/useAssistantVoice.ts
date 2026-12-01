@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
 import {
+  ASSISTANT_VOICE_BITS_PER_SECOND,
   assistantLanguageOf,
   pickRecordingFormat,
 } from '@/src/lib/assistantChat';
@@ -31,7 +32,10 @@ function browserController(handlers: VoiceHandlers): VoiceController {
       pickFormat: () =>
         pickRecordingFormat((type) => MediaRecorder.isTypeSupported(type)),
       createRecorder: (stream, mimeType) =>
-        new MediaRecorder(stream, mimeType ? { mimeType } : undefined),
+        new MediaRecorder(stream, {
+          ...(mimeType && { mimeType }),
+          audioBitsPerSecond: ASSISTANT_VOICE_BITS_PER_SECOND,
+        }),
       transcribe: (recording, signal) =>
         transcribeAssistantAudio(
           {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ASSISTANT_SCOPES,
+  readAssistantLinks,
   type AssistantInputMode,
   type AssistantLanguage,
   type AssistantLink,
@@ -58,10 +59,8 @@ const replySchema = z.object({
   session_id: z.string().min(1),
   answer: z.string(),
   scope: z.enum(ASSISTANT_SCOPES),
-  // Missing or unreadable (an older route or service): no links.
-  links: z
-    .array(z.object({ text: z.string().min(1), href: z.string().min(1) }))
-    .catch([]),
+  // Missing (an older route or service): none; an unreadable link: dropped.
+  links: z.unknown().optional().transform(readAssistantLinks),
 });
 
 export function toAssistantReply(data: unknown): AssistantReply {

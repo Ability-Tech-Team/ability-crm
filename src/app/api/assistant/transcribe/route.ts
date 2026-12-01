@@ -48,28 +48,22 @@ export async function POST(request: NextRequest) {
     return json({ error: 'invalid_request' }, 400);
   }
 
-  let bytes: Uint8Array<ArrayBuffer> | null;
-  try {
-    bytes = await readCappedBody(
+  // Read only once the API has accepted the caller (handleAssistantTranscribe).
+  const readForm = async (): Promise<FormData | null | 'too_large'> => {
+    const bytes = await readCappedBody(
       request.body,
       request.headers.get('content-length'),
       ASSISTANT_TRANSCRIBE_BODY_MAX_BYTES,
     );
-  } catch {
-    return json({ error: 'invalid_request' }, 400);
-  }
-  if (!bytes) return json({ error: 'too_large' }, 413);
-
-  let form: FormData | null;
-  try {
-    form = await new Response(bytes, { headers: { 'content-type': contentType } }).formData();
-  } catch {
-    form = null;
-  }
+    if (!bytes) return 'too_large';
+    return new Response(bytes, { headers: { 'content-type': contentType } })
+      .formData()
+      .catch(() => null);
+  };
 
   const result = await handleAssistantTranscribe(
     {
-      form,
+      readForm,
       apiBaseUrl: session.apiBaseUrl,
       apiToken: request.cookies.get(API_SESSION_COOKIE)?.value?.trim() || null,
       assistantUrl: process.env.CRM_ASSISTANT_URL ?? null,
