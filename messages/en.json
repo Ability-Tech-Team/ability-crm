@@ -2438,6 +2438,13 @@
       "unit-debts": "Unit debts",
       "unit_debts": "Unit debts"
     },
+    "statusLabels": {
+      "PENDING": "Pending",
+      "PROCESSING": "Processing",
+      "COMPLETED": "Completed",
+      "COMPLETED_WITH_ERRORS": "Completed with errors",
+      "FAILED": "Failed"
+    },
     "units": {
       "title": "Import units",
       "description": "Upload a sheet of units to add them to the system.",

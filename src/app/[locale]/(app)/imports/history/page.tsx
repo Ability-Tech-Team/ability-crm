@@ -58,7 +58,13 @@ export default function ImportHistoryPage() {
       {
         id: 'status',
         label: t('history.columns.status'),
-        cell: (row) => row.status ?? '—',
+        // The API sends a code (`IMPORT_STATUS`); one it adds later shows as sent.
+        cell: (row) => {
+          const code = row.status?.toUpperCase();
+          return code && t.has(`statusLabels.${code}`)
+            ? t(`statusLabels.${code}`)
+            : (row.status ?? '—');
+        },
       },
       {
         id: 'insertedRows',

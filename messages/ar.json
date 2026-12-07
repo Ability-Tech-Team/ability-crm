@@ -2438,6 +2438,13 @@
       "unit-debts": "مديونيات الوحدات",
       "unit_debts": "مديونيات الوحدات"
     },
+    "statusLabels": {
+      "PENDING": "قيد الانتظار",
+      "PROCESSING": "قيد المعالجة",
+      "COMPLETED": "مكتمل",
+      "COMPLETED_WITH_ERRORS": "مكتمل مع أخطاء",
+      "FAILED": "فشل"
+    },
     "units": {
       "title": "استيراد الوحدات",
       "description": "ارفع ملفاً بالوحدات لإضافتها إلى النظام.",
