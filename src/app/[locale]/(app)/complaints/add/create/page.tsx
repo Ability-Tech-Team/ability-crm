@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { z } from 'zod';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/src/i18n/navigation';
 import Form, { FieldConfig, ButtonConfig } from '@/src/components/Form';
@@ -12,22 +11,11 @@ import type { Unit } from '@/src/services/units';
 import { useResponseMessage } from '@/src/hooks/useResponseMessage';
 import { getContactChannelPayload } from '@/src/lib/contactChannel';
 import { useSessionStorageJson } from '@/src/hooks/useSessionStorageJson';
-
-const createComplaintSchema = z.object({
-  customerName: z.string().optional(),
-  customerCode: z.string().optional(),
-  mobileNumber: z.string().optional(),
-  unitNumber: z.string().optional(),
-  projectName: z.string().optional(),
-  details: z.string().min(1, 'Details are required'),
-  department_id: z.string().optional(),
-  type_id: z.string().min(1, 'Complaint type is required'),
-  status_id: z.string().min(1, 'Status is required'),
-  contact_channel_id: z.string().min(1, 'Contact channel is required'),
-  complain_date: z.string().min(1, 'Complaint date is required'),
-});
-
-type FormData = z.infer<typeof createComplaintSchema>;
+import {
+  createComplaintSchema,
+  localIsoDate,
+  type CreateComplaintFormData as FormData,
+} from './schema';
 
 export default function CreateComplaintPage() {
   const t = useTranslations('complaints');
@@ -63,11 +51,7 @@ export default function CreateComplaintPage() {
   const mobileNumber = customer?.mobile_number ?? '—';
   const unitNumber = unit?.unit_number ?? '—';
   const projectName = unit?.project_name ?? '—';
-  const today = useMemo(() => {
-    const now = new Date();
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    return now.toISOString().split('T')[0];
-  }, []);
+  const today = useMemo(() => localIsoDate(), []);
 
   // ── Dropdown options ─────────────────────────────────────────
   const departmentOptions = useMemo(
@@ -172,6 +156,7 @@ export default function CreateComplaintPage() {
       name: 'complain_date',
       label: tForm('complainDate'),
       type: 'date',
+      max: today,
     },
     {
       name: 'details',
