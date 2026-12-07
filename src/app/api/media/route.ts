@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readEnvelopeFailure } from '@/src/lib/apiErrors';
 import { readSession } from '@/src/lib/session';
 
 export const runtime = 'nodejs';
@@ -7,9 +6,6 @@ export const dynamic = 'force-dynamic';
 
 const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-
-/** The backend's HttpOnly session cookie (docs/ABILITY-CRM-BACKEND-CHANGES.md). */
-const API_SESSION_COOKIE = 'access_token';
 
 function noStoreHeaders(extra?: HeadersInit): Headers {
   const headers = new Headers(extra);
@@ -48,7 +44,10 @@ function isAwsS3Host(hostname: string): boolean {
   );
 }
 
-function isAllowedMediaUrl(value: string, apiBaseUrl: string): URL | null {
+function isAllowedMediaUrl(
+  value: string,
+  apiBaseUrl: string | null,
+): URL | null {
   let url: URL;
   try {
     url = new URL(value);
@@ -66,7 +65,9 @@ function isAllowedMediaUrl(value: string, apiBaseUrl: string): URL | null {
   }
 
   const hostname = url.hostname.toLowerCase();
-  const apiHostname = new URL(apiBaseUrl).hostname.toLowerCase();
+  const apiHostname = apiBaseUrl
+    ? new URL(apiBaseUrl).hostname.toLowerCase()
+    : '';
 
   const isConfigured = configuredMediaHosts().some((host) =>
     matchesConfiguredHost(hostname, host),
@@ -77,42 +78,10 @@ function isAllowedMediaUrl(value: string, apiBaseUrl: string): URL | null {
     : null;
 }
 
-/**
- * Whether the session is valid: the API answers every call with HTTP 200, so
- * only an envelope without a failure counts (a 2xx alone did in Amer CRM).
- */
-async function authenticateRequest(
-  apiBaseUrl: string,
-  authorization: string,
-  language: string,
-): Promise<boolean> {
-  try {
-    const response = await fetch(
-      // No `_ts`: the API rejects unknown query parameters, and
-      // `cache: 'no-store'` already skips every cache.
-      `${apiBaseUrl}/roles/get-role-privileges`,
-      {
-        headers: {
-          Authorization: authorization,
-          'Accept-Language': language,
-          lang: language,
-        },
-        cache: 'no-store',
-        redirect: 'manual',
-      },
-    );
-
-    if (!response.ok) return false;
-    const body: unknown = await response.json().catch(() => null);
-    return body !== null && readEnvelopeFailure(body, response.status) === null;
-  } catch {
-    return false;
-  }
-}
-
+/** Fetches without credentials, following redirects only to allowed hosts. */
 async function fetchAllowedMedia(
   url: URL,
-  apiBaseUrl: string,
+  apiBaseUrl: string | null,
 ): Promise<Response | null> {
   let currentUrl = url;
 
@@ -157,17 +126,28 @@ function sizeLimitedBody(body: ReadableStream<Uint8Array>) {
   );
 }
 
+/**
+ * Loads a file for this app's previews and downloads.
+ *
+ * There is no sign-in check here, as in Amer CRM since its media fix: the
+ * API's `access_token` cookie belongs to the API's host, so deployed it never
+ * reaches this app, and a check on it refused every file. The links come from
+ * the API, which signed them for the signed-in user: presigned S3 links that
+ * expire (`MEDIA_URL_EXPIRES_IN` in the backend, 10 minutes by default). The
+ * proxy fetches them without credentials, so it returns only what the link
+ * itself already opens, and only from the allowed hosts.
+ */
 export async function POST(request: NextRequest) {
-  // The session is the backend's HttpOnly cookie, which reaches this route
-  // only when the API and this app share a cookie domain. Pass it on as the
-  // Bearer credential the API also accepts.
-  const token = request.cookies.get(API_SESSION_COOKIE)?.value?.trim();
-  if (!token) return jsonError('Unauthorized', 401);
-  const authorization = `Bearer ${token}`;
+  // Only this app's own pages; browsers always send Sec-Fetch-Site.
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin') return jsonError('Forbidden', 403);
 
-  // The client's API comes with the session, checked against API_ALLOWED_URLS.
-  const apiBaseUrl = (await readSession())?.apiBaseUrl;
-  if (!apiBaseUrl) return jsonError('Unauthorized', 401);
+  // The Portal's cookie: signed out, nothing here is shown. It is display
+  // data, not an access check, and names the client's API (checked against
+  // API_ALLOWED_URLS), whose host the proxy may also fetch from.
+  const session = await readSession();
+  if (!session) return jsonError('Unauthorized', 401);
+  const { apiBaseUrl } = session;
 
   let source: unknown;
   try {
@@ -183,11 +163,6 @@ export async function POST(request: NextRequest) {
 
   const mediaUrl = isAllowedMediaUrl(source, apiBaseUrl);
   if (!mediaUrl) return jsonError('Media host is not allowed', 403);
-
-  const language = request.headers.get('accept-language') || 'en';
-  if (!(await authenticateRequest(apiBaseUrl, authorization, language))) {
-    return jsonError('Unauthorized', 401);
-  }
 
   try {
     const response = await fetchAllowedMedia(mediaUrl, apiBaseUrl);

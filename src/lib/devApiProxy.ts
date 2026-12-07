@@ -40,15 +40,30 @@ export function isDevApiProxyEnabled(): boolean {
 /**
  * One rewrite per address in `API_ALLOWED_URLS`:
  * `/api/dev-proxy/crm/<n>/...` goes to the n-th address. Only configured
- * addresses are ever reached.
+ * addresses are ever reached. `auth/...` is left out: the API's sign-out
+ * clears its cookie, so those calls go through
+ * `src/app/api/dev-proxy/crm/[index]/auth/[...path]/route.ts`
+ * (src/lib/devAuthProxy.ts), which makes the cookie fit `localhost`.
  */
 export function devApiProxyRewrites(allowedList: string | undefined) {
   return parseAllowedBaseUrls(allowedList, ALLOWED_URL_OPTIONS).map(
     (baseUrl, index) => ({
-      source: `${DEV_API_PROXY_PATH}/${index}/:path*`,
-      destination: `${baseUrl}/:path*`,
+      source: `${DEV_API_PROXY_PATH}/${index}/:path((?!auth/).*)`,
+      destination: `${baseUrl}/:path`,
       has: SAME_ORIGIN_ONLY,
     }),
+  );
+}
+
+/** The n-th `API_ALLOWED_URLS` address, as in the rewrites, or null. */
+export function devApiProxyTarget(
+  index: string,
+  allowedList: string | undefined,
+): string | null {
+  if (!/^\d{1,3}$/.test(index)) return null;
+  return (
+    parseAllowedBaseUrls(allowedList, ALLOWED_URL_OPTIONS)[Number(index)] ??
+    null
   );
 }
 

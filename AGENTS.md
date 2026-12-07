@@ -73,6 +73,11 @@ the workspace instead of assuming it exists.
     the HTTP calls and the dashboards' sockets share: the API serves
     Socket.IO at `<apiUrl>/socket.io` (`src/lib/socket.ts`, 2026-11-25), so
     under `next dev` the sockets ride the proxy too. Builds have no rewrites.
+    `auth/...` (sign-out, change password, password reset) skips the
+    rewrite: `src/app/api/dev-proxy/crm/[index]/auth/[...path]/route.ts`
+    forwards it (`src/lib/devAuthProxy.ts`, 404 outside `next dev`) and
+    removes the cookie's `Domain` (`.ability-tech.com` since 2026-12-07),
+    so sign-out clears the cookie on `localhost`.
   - The logo goes through `/api/branding/logo`, because `/branding` signs it
     for 60 seconds; never cache or store that link.
   - `src/lib/http.ts`, `src/lib/apiErrors.ts`: the only API client. It

@@ -1,10 +1,25 @@
+import { toast } from 'sonner';
+
+/** Says the file couldn't be loaded, in the page's language. */
+function showMediaError(): void {
+  const isArabic =
+    typeof document !== 'undefined' &&
+    document.documentElement.lang.toLowerCase().startsWith('ar');
+
+  toast.error(
+    isArabic
+      ? 'تعذر تحميل هذا الملف. حاول مرة أخرى.'
+      : 'Unable to load this file. Please try again.',
+  );
+}
 
 export async function fetchMediaBlob(
   url: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  // Same-origin call: the browser attaches the HttpOnly auth cookie itself and
-  // the route handler forwards it to the backend.
+  // This app's media proxy (src/app/api/media/route.ts), which fetches the
+  // API's presigned link. Same-origin, so the browser sends the Portal's
+  // session cookie with it.
   const response = await fetch('/api/media', {
     method: 'POST',
     credentials: 'same-origin',
@@ -24,7 +39,7 @@ export function openMediaInNewTab(url: string): void {
   if (typeof window === 'undefined' || !url) return;
 
   // Open synchronously so browser popup protection does not block the tab while
-  // the authenticated media request is in flight.
+  // the media request is in flight.
   const target = window.open('about:blank', '_blank');
   if (!target) return;
   target.opener = null;
@@ -43,7 +58,10 @@ export function openMediaInNewTab(url: string): void {
       target.document.body.replaceChildren(frame);
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     })
-    .catch(() => target.close());
+    .catch(() => {
+      target.close();
+      showMediaError();
+    });
 }
 
 /**
@@ -65,5 +83,5 @@ export function downloadFile(url: string, fileName?: string): void {
       document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
     })
-    .catch(() => undefined);
+    .catch(() => showMediaError());
 }

@@ -3,6 +3,7 @@ import {
   browserApiBaseUrl,
   DEV_API_PROXY_PATH,
   devApiProxyRewrites,
+  devApiProxyTarget,
 } from './devApiProxy';
 
 const ALLOWED =
@@ -17,9 +18,17 @@ describe('devApiProxyRewrites', () => {
     const rewrites = devApiProxyRewrites(ALLOWED);
 
     expect(rewrites.map(({ source, destination }) => [source, destination])).toEqual([
-      [`${DEV_API_PROXY_PATH}/0/:path*`, 'https://api.example.com/crm/:path*'],
-      [`${DEV_API_PROXY_PATH}/1/:path*`, 'http://172.20.1.141:9999/crm/:path*'],
+      [`${DEV_API_PROXY_PATH}/0/:path((?!auth/).*)`, 'https://api.example.com/crm/:path'],
+      [`${DEV_API_PROXY_PATH}/1/:path((?!auth/).*)`, 'http://172.20.1.141:9999/crm/:path'],
     ]);
+  });
+
+  it('finds the address of a numbered path, as the rewrites do', () => {
+    expect(devApiProxyTarget('0', ALLOWED)).toBe('https://api.example.com/crm');
+    expect(devApiProxyTarget('1', ALLOWED)).toBe('http://172.20.1.141:9999/crm');
+    expect(devApiProxyTarget('2', ALLOWED)).toBeNull();
+    expect(devApiProxyTarget('-1', ALLOWED)).toBeNull();
+    expect(devApiProxyTarget('0x0', ALLOWED)).toBeNull();
   });
 
   it('only matches requests from the app itself or a typed address', () => {

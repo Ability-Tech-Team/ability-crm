@@ -53,6 +53,12 @@ afterwards. `/` opens the dashboard; `/ar` renders right-to-left.
   all receive it, so local runs need no CORS entry.
 - **Same-origin only:** a request from another site (by `Sec-Fetch-Site`)
   doesn't match the rewrite and gets a 404.
+- **`auth/...`** (sign-out, change password, password reset) skips the
+  rewrite and goes through
+  `src/app/api/dev-proxy/crm/[index]/auth/[...path]/route.ts`
+  (`src/lib/devAuthProxy.ts`), with the same rules. It removes the cookie's
+  `Domain`: since 2026-12-07 the backend sets it for `.ability-tech.com`,
+  which a browser ignores on `localhost`. Outside `next dev` it answers 404.
 - **Builds:** `next build` and the container have no rewrites; deployed, the
   browser calls the backend directly. Socket.IO still connects to the API itself; the proxy forwards HTTP
   calls only.
@@ -162,7 +168,11 @@ API calls in `src/services/`, shared UI in `src/components/`, and state in
 - `src/app/api/branding/logo/route.ts`, `src/services/branding.ts`: the
   client's logo. `GET /branding` signs its link for 60 seconds, so each
   request fetches a fresh one and redirects to it.
-- `src/app/api/media/route.ts`: private media proxy.
+- `src/app/api/media/route.ts`: private media proxy for previews and
+  downloads. It fetches the API's presigned links without credentials, from
+  the session's API host, S3, or `MEDIA_ALLOWED_HOSTS`, for this app's own
+  pages only. It doesn't need the API's `access_token`, which stays on the
+  API's host when deployed.
 - `messages/en.json`, `messages/ar.json`: this app's catalogs. The `apiCodes`
   namespace holds the wording for `message_code`s.
 - `test/server-only.ts`: stands in for `server-only` in unit tests.
