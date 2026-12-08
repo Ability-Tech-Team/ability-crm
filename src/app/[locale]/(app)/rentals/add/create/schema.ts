@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import { ID_TYPE_NATIONAL_ID, isValidNationalId } from '@/src/lib/identity';
+
+export const NATIONAL_ID_MESSAGE =
+  'Enter a valid 14-digit national ID: century (2 or 3), birth date (YYMMDD) and governorate code.';
+const OTHER_ID_LENGTH_MESSAGE = 'ID number must be between 8 and 16 characters';
+
+/** Whether an ID number fits its ID type (the select's value). */
+export function idNumberFitsType(idType: string, idNumber: string): boolean {
+  const value = idNumber.trim();
+  if (idType === String(ID_TYPE_NATIONAL_ID)) return isValidNationalId(value);
+  return value.length >= 8 && value.length <= 16;
+}
 
 export const optionalEmailSchema = z.preprocess(
   (value) =>
@@ -15,11 +27,8 @@ export const createRentalSchema = z
     tenantName: z.string().trim().min(1, 'Tenant name is required'),
     gender: z.string().optional(),
     idType: z.string().min(1, 'ID type is required'),
-    idNumber: z
-      .string()
-      .trim()
-      .min(8, 'ID number must be between 8 and 16 characters')
-      .max(16, 'ID number must be between 8 and 16 characters'),
+    // Checked against the ID type below: a National ID is a real one.
+    idNumber: z.string().trim().min(1, 'ID number is required'),
     email: optionalEmailSchema,
     phone: z.preprocess(
       (value) =>
@@ -41,6 +50,17 @@ export const createRentalSchema = z
     notes: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.idNumber && !idNumberFitsType(data.idType, data.idNumber)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['idNumber'],
+        message:
+          data.idType === String(ID_TYPE_NATIONAL_ID)
+            ? NATIONAL_ID_MESSAGE
+            : OTHER_ID_LENGTH_MESSAGE,
+      });
+    }
+
     if (!data.startDate || !data.endDate) {
       return;
     }

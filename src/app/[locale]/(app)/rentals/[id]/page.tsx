@@ -31,6 +31,11 @@ import FilePreviewDialog, {
   type PreviewFile,
 } from '@/src/components/ui/FilePreviewDialog';
 import { downloadFile } from '@/src/lib/downloadFile';
+import {
+  ID_TYPE_NATIONAL_ID,
+  ID_TYPE_PASSPORT,
+  isValidNationalId,
+} from '@/src/lib/identity';
 import type { SelectOption } from '@/src/components/ui/Select';
 import PaymentMethodsModal, {
   type PaymentEntry,
@@ -221,11 +226,17 @@ function getTimelineNotesLabel(
 function getIdTypeLabel(idType: string, t: (key: string) => string) {
   const normalized = idType.trim().toLowerCase();
 
-  if (normalized === '1' || normalized.includes('national')) {
+  if (
+    normalized === String(ID_TYPE_NATIONAL_ID) ||
+    normalized.includes('national')
+  ) {
     return t('create.idTypes.nationalId');
   }
 
-  if (normalized === '2' || normalized.includes('passport')) {
+  if (
+    normalized === String(ID_TYPE_PASSPORT) ||
+    normalized.includes('passport')
+  ) {
     return t('create.idTypes.passport');
   }
 
@@ -512,9 +523,22 @@ export default function RentalDetailPage() {
 
   const idTypeOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '1', label: t('create.idTypes.nationalId') },
-      { value: '2', label: t('create.idTypes.passport') },
+      {
+        value: String(ID_TYPE_NATIONAL_ID),
+        label: t('create.idTypes.nationalId'),
+      },
+      { value: String(ID_TYPE_PASSPORT), label: t('create.idTypes.passport') },
     ],
+    [t],
+  );
+
+  const validateDetails = useCallback(
+    (values: Record<string, string>): Record<string, string> =>
+      values.id_type === String(ID_TYPE_NATIONAL_ID) &&
+      values.id_number?.trim() &&
+      !isValidNationalId(values.id_number)
+        ? { id_number: t('detail.nationalIdInvalid') }
+        : {},
     [t],
   );
 
@@ -1530,6 +1554,7 @@ export default function RentalDetailPage() {
         saveLabel={tForm('save')}
         cancelLabel={tForm('cancel')}
         onSave={handleSaveDetails}
+        validate={validateDetails}
         onCancel={() => setShowEditModal(false)}
         initialValues={{
           tenant_name: rental.tenant_name,

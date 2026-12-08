@@ -103,12 +103,12 @@ export default function HeaderProjectPicker({
         aria-expanded={isOpen}
         aria-controls={isOpen ? listId : undefined}
         onClick={() => (isOpen ? close() : setIsOpen(true))}
-        className="max-w-full cursor-pointer rounded-full border border-sky-100 bg-linear-to-r from-sky-50 via-white to-cyan-50 px-3 py-1 text-center shadow-sm transition-shadow hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 sm:px-5 sm:py-1.5"
+        className="flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-sky-100 bg-linear-to-r from-sky-50 via-white to-cyan-50 px-3 py-1 text-center shadow-sm transition-shadow hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 sm:px-5 sm:py-1.5 md:block"
       >
-        <span className="block truncate text-[11px] font-semibold uppercase tracking-[0.28em] text-sky-700 sm:text-xs">
+        <span className="block shrink-0 truncate text-[11px] font-semibold uppercase tracking-[0.28em] text-sky-700 sm:text-xs">
           {t('project')}
         </span>
-        <span className="flex items-center justify-center gap-1.5">
+        <span className="flex min-w-0 items-center justify-center gap-1.5">
           <span className="truncate text-sm font-bold text-slate-700 sm:text-base">
             {selected?.name ?? t('selectOption')}
           </span>

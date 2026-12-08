@@ -11,6 +11,17 @@ const MAX_DIGITS = 15;
 
 export const PHONE_INPUT_MAX_LENGTH = 20;
 
+/**
+ * An Egyptian mobile as the backend stores it: 11 digits, 010, 011, 012, or
+ * 015 then 8 digits (`EGYPT_MOBILE` in the backend's
+ * `libs/core/src/common/utils/customer-identity.util.ts`).
+ */
+export const EGYPTIAN_MOBILE_PATTERN = /^01[0125]\d{8}$/;
+
+export function isEgyptianMobile(value: string): boolean {
+  return EGYPTIAN_MOBILE_PATTERN.test(value.trim());
+}
+
 export function isAcceptablePhoneInput(value: string): boolean {
   const trimmed = value.trim();
 

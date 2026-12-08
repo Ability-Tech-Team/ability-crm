@@ -512,6 +512,7 @@
       "email": "Email",
       "idType": "ID Type",
       "idNumber": "ID Number",
+      "nationalIdInvalid": "Enter a valid 14-digit national ID: century (2 or 3), birth date (YYMMDD) and governorate code.",
       "customerName": "Current Customer",
       "unitNumber": "Unit Number",
       "projectName": "Project Name",
@@ -830,6 +831,7 @@
       "collect": "Collect",
       "remaining": "Remaining",
       "visaNumber": "Last 4 digits of credit card",
+      "visaNumberInvalid": "Enter exactly the last 4 digits of the card.",
       "bankName": "Bank Name",
       "mobileNumber": "Mobile Number",
       "chequeNumber": "Cheque Number",
@@ -1342,7 +1344,7 @@
     "loadError": "Failed to load legal employees.",
     "notFound": "Legal employee not found.",
     "addLegalEmployee": "Add Legal Employee",
-    "mobileHint": "11 digits",
+    "mobileHint": "01XXXXXXXXX",
     "sharedProject": "All Projects",
     "confirmActivateTitle": "Activate Legal Employee",
     "confirmActivateMessage": "Activate {name}?",
@@ -2458,7 +2460,7 @@
     "relatives": {
       "title": "Import relatives",
       "description": "Upload a sheet of owners’ relatives.",
-      "columns": "owner_id_number, unit_number, relative_name and relative_id_number (required), plus relation, mobile, email, id_type (National ID or Passport), is_male (1 or 0) and sub_project. The owner must already hold the unit."
+      "columns": "owner_id_number, unit_number, relative_name, relative_id_number and mobile (required), plus relation, email, id_type (National ID or Passport), is_male (1 or 0) and sub_project. The owner must already hold the unit."
     },
     "unit-debts": {
       "title": "Import unit debts",

@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { isAcceptablePhoneInput } from './phone';
+import { isAcceptablePhoneInput, isEgyptianMobile } from './phone';
+
+describe('isEgyptianMobile', () => {
+  it.each(['01012345678', '01112345678', '01212345678', '01512345678', ' 01012345678 '])(
+    'accepts %j',
+    (value) => {
+      expect(isEgyptianMobile(value)).toBe(true);
+    },
+  );
+
+  it.each([
+    '09999999999',
+    '01312345678',
+    '0101234567',
+    '010123456789',
+    '+201012345678',
+    '0101234567a',
+    '',
+  ])('rejects %j', (value) => {
+    expect(isEgyptianMobile(value)).toBe(false);
+  });
+});
 
 describe('isAcceptablePhoneInput', () => {
   it.each([

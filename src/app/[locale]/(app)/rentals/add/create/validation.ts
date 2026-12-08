@@ -1,3 +1,5 @@
+import { ID_TYPE_NATIONAL_ID, isValidNationalId } from '@/src/lib/identity';
+import { NATIONAL_ID_MESSAGE } from './schema';
 import type { LocalRelative, LocalVehicle } from './types';
 
 const exactPhonePattern = /^\d{11}$/;
@@ -15,6 +17,13 @@ export function validateDynamicEntries(
       !relative.idNumber.trim()
     ) {
       return `Relative #${index + 1}: name, ID type, and ID number are required.`;
+    }
+
+    if (
+      relative.idType === String(ID_TYPE_NATIONAL_ID) &&
+      !isValidNationalId(relative.idNumber)
+    ) {
+      return `Relative #${index + 1}: ${NATIONAL_ID_MESSAGE}`;
     }
 
     if (

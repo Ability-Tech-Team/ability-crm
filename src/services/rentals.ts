@@ -1,4 +1,5 @@
 import api from '@/src/lib/http';
+import { ID_TYPE_NATIONAL_ID, ID_TYPE_PASSPORT } from '@/src/lib/identity';
 import { projectScopeParam } from '@/src/lib/projectScope';
 import type { CustomerUnit, Unit, UnitLocation } from '@/src/services/units';
 
@@ -821,11 +822,11 @@ function normalizeIdTypeValue(rawValue: unknown, rawId: unknown) {
 
   const normalizedValue = normalizeValue(toNullableString(rawValue) ?? '');
   if (normalizedValue.includes('national')) {
-    return '1';
+    return String(ID_TYPE_NATIONAL_ID);
   }
 
   if (normalizedValue.includes('passport')) {
-    return '2';
+    return String(ID_TYPE_PASSPORT);
   }
 
   return toStringValue(rawValue);

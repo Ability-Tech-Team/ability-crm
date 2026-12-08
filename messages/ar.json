@@ -512,6 +512,7 @@
       "email": "البريد الإلكتروني",
       "idType": "نوع الهوية",
       "idNumber": "رقم الهوية",
+      "nationalIdInvalid": "أدخل رقماً قومياً صحيحاً من 14 رقماً: القرن (2 أو 3) وتاريخ الميلاد (YYMMDD) وكود المحافظة.",
       "customerName": "العميل الحالي",
       "unitNumber": "رقم الوحدة",
       "projectName": "اسم المشروع",
@@ -830,6 +831,7 @@
       "collect": "تحصيل",
       "remaining": "المتبقي",
       "visaNumber": "آخر 4 أرقام من بطاقة الائتمان",
+      "visaNumberInvalid": "أدخل آخر 4 أرقام من البطاقة بالضبط.",
       "bankName": "اسم البنك",
       "mobileNumber": "رقم الجوال",
       "chequeNumber": "رقم الشيك",
@@ -1342,7 +1344,7 @@
     "loadError": "فشل تحميل الموظفين القانونيين.",
     "notFound": "لم يتم العثور على الموظف القانوني.",
     "addLegalEmployee": "إضافة موظف قانوني",
-    "mobileHint": "11 رقمًا",
+    "mobileHint": "01XXXXXXXXX",
     "sharedProject": "كل المشاريع",
     "confirmActivateTitle": "تفعيل موظف قانوني",
     "confirmActivateMessage": "تفعيل {name}؟",
@@ -2458,7 +2460,7 @@
     "relatives": {
       "title": "استيراد الأقارب",
       "description": "ارفع ملفاً بأقارب الملاك.",
-      "columns": "owner_id_number و unit_number و relative_name و relative_id_number (إلزامية)، و relation و mobile و email و id_type (بطاقة رقم قومي أو جواز سفر) و is_male (1 أو 0) و sub_project. يجب أن يكون المالك حائزاً للوحدة بالفعل."
+      "columns": "owner_id_number و unit_number و relative_name و relative_id_number و mobile (إلزامية)، و relation و email و id_type (بطاقة رقم قومي أو جواز سفر) و is_male (1 أو 0) و sub_project. يجب أن يكون المالك حائزاً للوحدة بالفعل."
     },
     "unit-debts": {
       "title": "استيراد مديونيات الوحدات",

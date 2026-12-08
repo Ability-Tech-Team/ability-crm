@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { SelectOption } from '@/src/components/ui/Select';
 import { useDropdowns } from '@/src/hooks/useDropdowns';
+import { ID_TYPE_NATIONAL_ID, ID_TYPE_PASSPORT } from '@/src/lib/identity';
 import type { RentalCompanyValue } from '../types';
 
 type TranslateFn = (key: string) => string;
@@ -70,8 +71,11 @@ export function useCreateRentalOptions({
     }
 
     return [
-      { value: '1', label: t('create.idTypes.nationalId') },
-      { value: '2', label: t('create.idTypes.passport') },
+      {
+        value: String(ID_TYPE_NATIONAL_ID),
+        label: t('create.idTypes.nationalId'),
+      },
+      { value: String(ID_TYPE_PASSPORT), label: t('create.idTypes.passport') },
     ];
   }, [dropdowns, t]);
 

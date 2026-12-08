@@ -48,6 +48,8 @@ interface AddEntryModalProps {
   /** Optional second action button (e.g. "Create & Collect") */
   saveAndCollectLabel?: string;
   onSaveAndCollect?: (values: Record<string, string>) => void | Promise<void>;
+  /** Extra checks after the required fields: a message per field name. */
+  validate?: (values: Record<string, string>) => Record<string, string>;
 }
 
 function buildDefaultValues(
@@ -90,6 +92,7 @@ function AddEntryModalContent({
   isSaving = false,
   saveAndCollectLabel,
   onSaveAndCollect,
+  validate,
 }: AddEntryModalProps) {
   const collectIntentRef = useRef(false);
   const tForm = useTranslations('form');
@@ -144,6 +147,10 @@ function AddEntryModalContent({
       if (field.required && !values[field.name]?.trim()) {
         nextErrors[field.name] = [tForm('requiredField')];
       }
+    }
+
+    for (const [name, message] of Object.entries(validate?.(values) ?? {})) {
+      if (!nextErrors[name]) nextErrors[name] = [message];
     }
 
     if (Object.keys(nextErrors).length > 0) {

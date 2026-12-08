@@ -7,6 +7,11 @@ import Button from './ui/Button';
 import Input from './ui/Input';
 import Select, { type SelectOption } from './ui/Select';
 import type { DropdownOption } from '@/src/types/dropdowns';
+import {
+  CARD_LAST_DIGITS_LENGTH,
+  isCardLastDigits,
+  toCardLastDigits,
+} from '@/src/lib/cardLastDigits';
 
 export interface PaymentEntry {
   payment_type_id: string;
@@ -215,6 +220,14 @@ export default function PaymentMethodsModal({
           return updated;
         }
 
+        if (field === 'visa_number') {
+          updated[index] = {
+            ...updated[index],
+            [field]: toCardLastDigits(value),
+          };
+          return updated;
+        }
+
         updated[index] = { ...updated[index], [field]: value };
         return updated;
       });
@@ -267,6 +280,9 @@ export default function PaymentMethodsModal({
       ) {
         return false;
       }
+      if (visible.has('visa_number') && !isCardLastDigits(e.visa_number)) {
+        return false;
+      }
       return true;
     });
 
@@ -316,6 +332,12 @@ export default function PaymentMethodsModal({
               entry.mobile_number.trim() &&
               !MOBILE_NUMBER_PATTERN.test(entry.mobile_number.trim())
                 ? 'Mobile number must be exactly 11 digits'
+                : undefined;
+            const visaNumberError =
+              visibleFields.has('visa_number') &&
+              entry.visa_number &&
+              !isCardLastDigits(entry.visa_number)
+                ? t('visaNumberInvalid')
                 : undefined;
 
             return (
@@ -409,9 +431,13 @@ export default function PaymentMethodsModal({
                     <Input
                       label={t('visaNumber')}
                       name={`visa_${index}`}
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={CARD_LAST_DIGITS_LENGTH}
                       value={entry.visa_number}
+                      errors={visaNumberError ? [visaNumberError] : undefined}
                       disabled={isCollecting}
-                      maxLength={16}
                       onChange={(e) =>
                         updateEntry(index, 'visa_number', e.target.value)
                       }

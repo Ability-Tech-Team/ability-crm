@@ -1,4 +1,5 @@
 import type { SelectOption } from '@/src/components/ui/Select';
+import { ID_TYPE_NATIONAL_ID, ID_TYPE_PASSPORT } from '@/src/lib/identity';
 import {
   isFinishedImportStatus,
   type ImportRecord,
@@ -130,10 +131,10 @@ export function pickUnit<U extends NumberedUnit>(
 
 /**
  * The backend's fixed ids (`ability-crm-api/libs/core/src/common/enums/shared.enum.ts`):
- * `identificationTypeEnums`, `ownerShipTypeEnums`, and `ownerTypeEnums`.
+ * `identificationTypeEnums` (from `src/lib/identity.ts`), `ownerShipTypeEnums`,
+ * and `ownerTypeEnums`.
  */
-export const ID_TYPE_PASSPORT = 1;
-export const ID_TYPE_NATIONAL_ID = 2;
+export { ID_TYPE_NATIONAL_ID, ID_TYPE_PASSPORT };
 export const OWNERSHIP_OWNER = 1;
 export const OWNERSHIP_OWNER_RELATIVE = 3;
 export const OWNER_TYPE_OWNER = 2;

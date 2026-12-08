@@ -1,6 +1,5 @@
 'use client';
 
-import { z } from 'zod';
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -16,16 +15,11 @@ import {
   updateLegalEmployee,
   type LegalEmployee,
 } from '@/src/services/legalEmployees';
-
-const addLegalEmployeeSchema = z.object({
-  full_name: z.string().min(1, 'Full name is required'),
-  mobile_number: z
-    .string()
-    .min(1, 'Mobile number is required')
-    .regex(/^\d{11}$/, 'Mobile number must be exactly 11 digits'),
-});
-
-type AddLegalEmployeeFormData = z.infer<typeof addLegalEmployeeSchema>;
+import {
+  FULL_NAME_MAX_LENGTH,
+  legalEmployeeSchema,
+  type LegalEmployeeFormData,
+} from './schema';
 
 export default function AddLegalUser() {
   const t = useTranslations('legalEmployees');
@@ -78,6 +72,7 @@ export default function AddLegalUser() {
       label: t('columns.fullName'),
       placeholder: t('columns.fullName'),
       type: 'text',
+      maxLength: FULL_NAME_MAX_LENGTH,
     },
     {
       name: 'mobile_number',
@@ -105,7 +100,7 @@ export default function AddLegalUser() {
   ];
 
   // ── Submit ───────────────────────────────────────────────────
-  const handleSubmit = async (data: AddLegalEmployeeFormData) => {
+  const handleSubmit = async (data: LegalEmployeeFormData) => {
     try {
       if (isEditMode && editId) {
         await updateLegalEmployee(editId, {
@@ -128,7 +123,7 @@ export default function AddLegalUser() {
   };
 
   // ── Initial values ───────────────────────────────────────────
-  const initialValues: AddLegalEmployeeFormData = useMemo(() => {
+  const initialValues: LegalEmployeeFormData = useMemo(() => {
     if (isEditMode && legalEmployee) {
       return {
         full_name: legalEmployee.full_name ?? '',
@@ -168,7 +163,7 @@ export default function AddLegalUser() {
         fields={fields}
         buttons={buttons}
         initialValues={initialValues}
-        validationSchema={addLegalEmployeeSchema}
+        validationSchema={legalEmployeeSchema}
         onSubmit={handleSubmit}
       />
     </div>

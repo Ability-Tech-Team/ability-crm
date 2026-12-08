@@ -95,9 +95,34 @@ export default function Header() {
     setIsNotificationOpen(!isNotificationOpen);
   };
 
+  // One line ("PROJECT  name") in the narrow-screen strip, stacked in the bar
+  // from md up.
+  const projectSlot =
+    isSuperAdmin && scopeProjects.length ? (
+      <HeaderProjectPicker
+        projects={scopeProjects}
+        value={scopeProjectId}
+        onChange={(projectId) => {
+          setScopeProjectId(projectId);
+          storeProjectScope(browserSessionStorage(), employeeId, projectId);
+        }}
+      />
+    ) : projectName ? (
+      <div className="flex max-w-full items-center gap-2 rounded-full border border-sky-100 bg-linear-to-r from-sky-50 via-white to-cyan-50 px-3 py-1 text-center shadow-sm sm:px-5 sm:py-1.5 md:block">
+        <p className="shrink-0 truncate text-[11px] font-semibold uppercase tracking-[0.28em] text-sky-700 sm:text-xs">
+          {t('project')}
+        </p>
+        <p className="min-w-0 truncate text-sm font-bold text-slate-700 sm:text-base">
+          {projectName}
+        </p>
+      </div>
+    ) : null;
+
   return (
-    <header className="col-span-2 grid grid-cols-[auto_1fr_auto] items-center bg-white h-14 sm:h-16 px-3 sm:px-6 shadow-[0_6px_6px_rgba(0,0,0,0.1)] sticky top-0 z-20 gap-2 sm:gap-4">
-      <div className="flex items-center gap-2 sm:gap-4">
+    // Below md the bar has no room for the project (QA CRM-055): it takes a
+    // full-width strip in a second row.
+    <header className="col-span-2 grid grid-cols-[auto_1fr_auto] grid-rows-[3.5rem] sm:grid-rows-[4rem] items-center bg-white px-3 sm:px-6 shadow-[0_6px_6px_rgba(0,0,0,0.1)] sticky top-0 z-20 gap-x-2 sm:gap-x-4">
+      <div className="col-start-1 row-start-1 flex items-center gap-2 sm:gap-4">
         <button
           onClick={toggle}
           aria-label={isCollapsed ? t('expandSidebar') : t('collapseSidebar')}
@@ -111,33 +136,17 @@ export default function Header() {
 
         <BrandMark
           className="w-10 h-10 sm:w-16.25 sm:h-16.25 object-contain"
-          textClassName="max-w-40 truncate text-sm font-bold text-slate-700 sm:text-base"
+          textClassName="max-w-20 sm:max-w-40 truncate text-sm font-bold text-slate-700 sm:text-base"
         />
       </div>
 
-      <div className="flex justify-center min-w-0 px-2">
-        {isSuperAdmin && scopeProjects.length ? (
-          <HeaderProjectPicker
-            projects={scopeProjects}
-            value={scopeProjectId}
-            onChange={(projectId) => {
-              setScopeProjectId(projectId);
-              storeProjectScope(browserSessionStorage(), employeeId, projectId);
-            }}
-          />
-        ) : projectName ? (
-          <div className="max-w-full rounded-full border border-sky-100 bg-linear-to-r from-sky-50 via-white to-cyan-50 px-3 py-1 text-center shadow-sm sm:px-5 sm:py-1.5">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-[0.28em] text-sky-700 sm:text-xs">
-              {t('project')}
-            </p>
-            <p className="truncate text-sm font-bold text-slate-700 sm:text-base">
-              {projectName}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      {projectSlot ? (
+        <div className="col-span-3 row-start-2 -mx-3 flex min-w-0 justify-center border-t border-gray-100 px-3 py-1.5 sm:-mx-6 sm:px-6 md:col-span-1 md:col-start-2 md:row-start-1 md:mx-0 md:border-t-0 md:px-2 md:py-0">
+          {projectSlot}
+        </div>
+      ) : null}
 
-      <div className="flex items-center gap-3 sm:gap-6">
+      <div className="col-start-3 row-start-1 flex items-center gap-3 sm:gap-6">
         <HeaderSearch />
 
         <div className="relative" ref={notificationRef}>
