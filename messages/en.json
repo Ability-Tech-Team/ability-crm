@@ -526,6 +526,8 @@
       "amount": "Amount",
       "notes": "Notes",
       "invoiceType": "Invoice Type",
+      "noRentalInvoiceTypes": "No invoice type is marked Rental for this project. Add one in Definition → Invoice Types and tick Rental.",
+      "penaltyInvoiceTypeRequired": "Choose the invoice type for the penalty",
       "accessCardInsurance": "Insurance for access card",
       "penaltyAmount": "Penalty Amount",
       "tenantRating": "Tenant Rating",
@@ -569,11 +571,6 @@
         "checkedIn": "The tenant checked in and the reservation became active.",
         "checkedOut": "The tenant checked out and the rental was completed.",
         "reservationChanged": "The reservation details were updated."
-      },
-      "invoiceTypes": {
-        "dailyFees": "Rental daily fees",
-        "accessCardInsurance": "Access Card Insurance",
-        "securityDeposit": "Security Deposit"
       },
       "ratings": {
         "excellent": "Excellent",

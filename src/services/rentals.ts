@@ -146,8 +146,8 @@ export interface GetRentalsParams {
 }
 
 export interface CreateRentalInvoicePayload {
-  invoice_type?: RentalInvoiceType | string;
-  invoice_type_id?: number;
+  /** One of the project's invoice types marked Rental (`rental_invoice_types`). */
+  invoice_type_id: number;
   amount?: number;
   total_amount?: number;
   notes?: string;
@@ -269,12 +269,6 @@ const RENTAL_STATUS_TO_ID_MAP: Record<RentalStatus, number> = {
   [RENTAL_STATUSES.COMPLETED]: 5,
   [RENTAL_STATUSES.CANCELLED]: 6,
   [RENTAL_STATUSES.TERMINATED]: 7,
-};
-
-const RENTAL_INVOICE_TYPE_ID_MAP: Record<string, number> = {
-  [normalizeValue(RENTAL_INVOICE_TYPES.DAILY_FEES)]: 1,
-  [normalizeValue(RENTAL_INVOICE_TYPES.ACCESS_CARD_INSURANCE)]: 2,
-  [normalizeValue(RENTAL_INVOICE_TYPES.SECURITY_DEPOSIT)]: 3,
 };
 
 const RENTAL_INVOICE_TYPE_BY_ID_MAP: Record<number, string> = {
@@ -892,20 +886,6 @@ function getTenantRatingScore(rating?: string | number) {
   return undefined;
 }
 
-function getInvoiceTypeId(value?: string | number) {
-  const numericValue = toNullableNumber(value);
-  if (numericValue != null) {
-    return numericValue;
-  }
-
-  const normalizedValue = normalizeValue(
-    typeof value === 'string' ? value : undefined,
-  );
-  return normalizedValue
-    ? RENTAL_INVOICE_TYPE_ID_MAP[normalizedValue]
-    : undefined;
-}
-
 function resolveInvoiceTypeLabel(rawInvoice: Record<string, unknown>) {
   const nestedType =
     rawInvoice.invoice_type && typeof rawInvoice.invoice_type === 'object'
@@ -1493,8 +1473,7 @@ export async function createRentalInvoiceAndGetNumber(
   payload: CreateRentalInvoicePayload,
 ): Promise<string | null> {
   const response = await api.post(`/rentals/reservations/${id}/invoice`, {
-    invoice_type_id:
-      payload.invoice_type_id ?? getInvoiceTypeId(payload.invoice_type),
+    invoice_type_id: payload.invoice_type_id,
     total_amount: Number(payload.total_amount ?? payload.amount ?? 0),
     ...(payload.notes?.trim() ? { notes: payload.notes.trim() } : {}),
   });
@@ -1510,8 +1489,7 @@ export async function createRentalInvoice(
   payload: CreateRentalInvoicePayload,
 ): Promise<RentalRecord | null> {
   await api.post(`/rentals/reservations/${id}/invoice`, {
-    invoice_type_id:
-      payload.invoice_type_id ?? getInvoiceTypeId(payload.invoice_type),
+    invoice_type_id: payload.invoice_type_id,
     total_amount: Number(payload.total_amount ?? payload.amount ?? 0),
     ...(payload.notes?.trim() ? { notes: payload.notes.trim() } : {}),
   });

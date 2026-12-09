@@ -63,6 +63,7 @@ import {
 import { payInvoice } from '@/src/services/invoices';
 import { getUnitById, type Unit } from '@/src/services/units';
 import { runAfterCommit } from '@/src/lib/runAfterCommit';
+import { penaltyInvoiceTypeErrors, rentalInvoiceTypeOptions } from './utils';
 
 function normalizeStatus(status: string) {
   return status.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -426,7 +427,7 @@ export default function RentalDetailPage() {
   const [previewAttachment, setPreviewAttachment] =
     useState<PreviewFile | null>(null);
   const pendingInvoicePayloadRef = useRef<{
-    invoice_type: string;
+    invoice_type_id: number;
     amount: number;
     notes?: string;
   } | null>(null);
@@ -495,31 +496,21 @@ export default function RentalDetailPage() {
     };
   }, [loadRental]);
 
-  const invoiceTypeOptions = useMemo<SelectOption[]>(() => {
-    const options = (dropdowns?.rental_invoice_types ?? []).map((item) => ({
-      value: String(item.id),
-      label: item.name,
-    }));
+  // Only the project's invoice types marked Rental: the API refuses any other.
+  const invoiceTypeOptions = useMemo<SelectOption[]>(
+    () => rentalInvoiceTypeOptions(dropdowns?.rental_invoice_types),
+    [dropdowns],
+  );
+  const invoiceTypeHint =
+    invoiceTypeOptions.length === 0
+      ? t('detail.noRentalInvoiceTypes')
+      : undefined;
 
-    if (options.length > 0) {
-      return options;
-    }
-
-    return [
-      {
-        value: '1',
-        label: t('detail.invoiceTypes.dailyFees'),
-      },
-      {
-        value: '2',
-        label: t('detail.invoiceTypes.accessCardInsurance'),
-      },
-      {
-        value: '3',
-        label: t('detail.invoiceTypes.securityDeposit'),
-      },
-    ];
-  }, [dropdowns, t]);
+  const validatePenaltyInvoice = useCallback(
+    (values: Record<string, string>) =>
+      penaltyInvoiceTypeErrors(values, t('detail.penaltyInvoiceTypeRequired')),
+    [t],
+  );
 
   const idTypeOptions = useMemo<SelectOption[]>(
     () => [
@@ -620,6 +611,7 @@ export default function RentalDetailPage() {
         type: 'select',
         required: true,
         options: invoiceTypeOptions,
+        hint: invoiceTypeHint,
       },
       {
         name: 'amount',
@@ -633,7 +625,7 @@ export default function RentalDetailPage() {
         type: 'textarea',
       },
     ],
-    [invoiceTypeOptions, t],
+    [invoiceTypeHint, invoiceTypeOptions, t],
   );
 
   const reservationFields = useMemo<ModalField[]>(
@@ -675,6 +667,7 @@ export default function RentalDetailPage() {
         label: t('detail.invoiceType'),
         type: 'select',
         options: invoiceTypeOptions,
+        hint: invoiceTypeHint,
       },
       {
         name: 'invoice_amount',
@@ -699,7 +692,7 @@ export default function RentalDetailPage() {
         type: 'textarea',
       },
     ],
-    [invoiceTypeOptions, ratingOptions, t],
+    [invoiceTypeHint, invoiceTypeOptions, ratingOptions, t],
   );
 
   const terminateFields = useMemo<ModalField[]>(
@@ -720,6 +713,7 @@ export default function RentalDetailPage() {
         label: t('detail.invoiceType'),
         type: 'select',
         options: invoiceTypeOptions,
+        hint: invoiceTypeHint,
       },
       {
         name: 'invoice_amount',
@@ -732,7 +726,7 @@ export default function RentalDetailPage() {
         type: 'textarea',
       },
     ],
-    [invoiceTypeOptions, t],
+    [invoiceTypeHint, invoiceTypeOptions, t],
   );
 
   const now = new Date();
@@ -889,7 +883,7 @@ export default function RentalDetailPage() {
     try {
       handleUpdateState(
         await createRentalInvoice(rental.id, {
-          invoice_type: values.invoice_type,
+          invoice_type_id: Number(values.invoice_type),
           amount: Number(values.amount || 0),
           notes: values.notes.trim() || undefined,
           access_card_insurance: values.access_card_insurance === '1',
@@ -910,7 +904,7 @@ export default function RentalDetailPage() {
     if (!rental) return;
 
     pendingInvoicePayloadRef.current = {
-      invoice_type: values.invoice_type,
+      invoice_type_id: Number(values.invoice_type),
       amount: Number(values.amount || 0),
       notes: values.notes.trim() || undefined,
     };
@@ -929,7 +923,7 @@ export default function RentalDetailPage() {
 
     try {
       const invoiceNumber = await createRentalInvoiceAndGetNumber(rental.id, {
-        invoice_type: pendingInvoicePayloadRef.current.invoice_type,
+        invoice_type_id: pendingInvoicePayloadRef.current.invoice_type_id,
         amount: pendingInvoicePayloadRef.current.amount,
         notes: pendingInvoicePayloadRef.current.notes,
       });
@@ -1040,7 +1034,7 @@ export default function RentalDetailPage() {
 
       if (penaltyAmount > 0 && values.invoice_type) {
         await createRentalInvoice(rental.id, {
-          invoice_type: values.invoice_type,
+          invoice_type_id: Number(values.invoice_type),
           amount: Number(values.invoice_amount || penaltyAmount),
           notes: values.invoice_notes?.trim() || undefined,
         });
@@ -1071,7 +1065,7 @@ export default function RentalDetailPage() {
 
       if (penaltyAmount > 0 && values.invoice_type) {
         await createRentalInvoice(rental.id, {
-          invoice_type: values.invoice_type,
+          invoice_type_id: Number(values.invoice_type),
           amount: Number(values.invoice_amount || penaltyAmount),
           notes: values.invoice_notes?.trim() || undefined,
         });
@@ -1628,6 +1622,7 @@ export default function RentalDetailPage() {
         saveLabel={tForm('save')}
         cancelLabel={tForm('cancel')}
         onSave={handleCheckOut}
+        validate={validatePenaltyInvoice}
         onCancel={() => setShowCheckoutModal(false)}
         initialValues={{
           penalty_amount: String(rental.checkout_summary?.penalty_amount ?? ''),
@@ -1647,6 +1642,7 @@ export default function RentalDetailPage() {
         saveLabel={tForm('save')}
         cancelLabel={tForm('cancel')}
         onSave={handleTerminate}
+        validate={validatePenaltyInvoice}
         onCancel={() => setShowTerminateModal(false)}
         initialValues={{
           termination_reason: '',

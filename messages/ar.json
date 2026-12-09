@@ -526,6 +526,8 @@
       "amount": "المبلغ",
       "notes": "ملاحظات",
       "invoiceType": "نوع الفاتورة",
+      "noRentalInvoiceTypes": "لا يوجد نوع فاتورة محدد كإيجار لهذا المشروع. أضف نوعًا في التعريفات ← أنواع الفواتير وحدد خانة إيجار.",
+      "penaltyInvoiceTypeRequired": "اختر نوع الفاتورة للغرامة",
       "accessCardInsurance": "تأمين كارت الدخول",
       "penaltyAmount": "قيمة الغرامة",
       "tenantRating": "تقييم المستأجر",
@@ -569,11 +571,6 @@
         "checkedIn": "تم تسجيل دخول المستأجر وأصبح الحجز نشطًا.",
         "checkedOut": "تم تسجيل خروج المستأجر واكتمال الإيجار.",
         "reservationChanged": "تم تحديث تفاصيل الحجز."
-      },
-      "invoiceTypes": {
-        "dailyFees": "رسوم الإيجار اليومية",
-        "accessCardInsurance": "تأمين كارت الدخول",
-        "securityDeposit": "تأمين مسترد"
       },
       "ratings": {
         "excellent": "ممتاز",
