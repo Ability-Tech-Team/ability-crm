@@ -15,3 +15,15 @@ export function toCardLastDigits(value: string): string {
 export function isCardLastDigits(value: string): boolean {
   return CARD_LAST_DIGITS.test(value);
 }
+
+/**
+ * The last 4 digits of a stored card value, for display, or null when it has
+ * no digits. Older rows may hold more than 4 characters, and online payments
+ * a masked number (`512345xxxxxx1234`); the screen shows only the last 4.
+ */
+export function storedCardLastDigits(
+  value: string | null | undefined,
+): string | null {
+  const digits = (value ?? '').replace(/\D/g, '');
+  return digits ? digits.slice(-CARD_LAST_DIGITS_LENGTH) : null;
+}

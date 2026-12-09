@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { isCardLastDigits, toCardLastDigits } from './cardLastDigits';
+import {
+  isCardLastDigits,
+  storedCardLastDigits,
+  toCardLastDigits,
+} from './cardLastDigits';
+
+describe('storedCardLastDigits', () => {
+  it('shows the last 4 digits (CRM-080)', () => {
+    expect(storedCardLastDigits('1234')).toBe('1234');
+    expect(storedCardLastDigits('4111111111111111')).toBe('1111');
+    expect(storedCardLastDigits('512345xxxxxx1234')).toBe('1234');
+  });
+
+  it('is null without digits', () => {
+    expect(storedCardLastDigits(null)).toBeNull();
+    expect(storedCardLastDigits(undefined)).toBeNull();
+    expect(storedCardLastDigits('')).toBeNull();
+    expect(storedCardLastDigits('abc')).toBeNull();
+  });
+});
 
 describe('toCardLastDigits', () => {
   it('keeps digits only', () => {

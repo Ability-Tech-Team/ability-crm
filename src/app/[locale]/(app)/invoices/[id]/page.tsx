@@ -40,6 +40,7 @@ import { PRIVILEGE_IDS } from '@/src/lib/currentUserPrivileges';
 import { useResponseMessage } from '@/src/hooks/useResponseMessage';
 import type { DropdownOption } from '@/src/types/dropdowns';
 import { runAfterCommit } from '@/src/lib/runAfterCommit';
+import { storedCardLastDigits } from '@/src/lib/cardLastDigits';
 
 // ── Status color mapping ─────────────────────────────────────
 function normalizeStatus(statusName: string): string {
@@ -1038,7 +1039,10 @@ export default function InvoiceDetailPage() {
                         {txn.reference_number || '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-700 text-center">
-                        {txn.bank_reference?.card_no || '—'}
+                        {/* The card's last 4 digits are saved in visa_number (QA CRM-080). */}
+                        {storedCardLastDigits(txn.visa_number) ??
+                          storedCardLastDigits(txn.bank_reference?.card_no) ??
+                          '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-700 text-center">
                         {txn.transaction_date
