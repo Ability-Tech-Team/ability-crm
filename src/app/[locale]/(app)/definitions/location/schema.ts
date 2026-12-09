@@ -16,8 +16,8 @@ export function getLocationModalFields(
   subProject: LocationSubProjectField | null = null,
 ): ModalField[] {
   return [
-    { name: 'en_name', label: tForm('enName'), required: true },
-    { name: 'ar_name', label: tForm('arName'), required: true },
+    { name: 'en_name', label: tForm('enName'), required: true, language: 'en' },
+    { name: 'ar_name', label: tForm('arName'), required: true, language: 'ar' },
     {
       name: 'location_type_id',
       label: tLoc('locationType'),

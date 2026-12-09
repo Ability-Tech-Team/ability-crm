@@ -1839,6 +1839,8 @@
     "requiredField": "This field is required",
     "positiveNumberValidation": "Only positive numbers are allowed.",
     "arName": "Arabic Name",
+    "enNameLanguage": "Use English letters, digits, spaces, and - & . , ' ( ) / only",
+    "arNameLanguage": "Use Arabic letters, digits, spaces, and - & . ، ' ( ) / only",
     "project": "Project",
     "isActive": "Active",
     "isRental": "Rental",

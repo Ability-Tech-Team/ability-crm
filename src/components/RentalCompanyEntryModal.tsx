@@ -7,6 +7,11 @@ import Button from './ui/Button';
 import Input from './ui/Input';
 import RentalCompanyAttachmentList from './RentalCompanyAttachmentList';
 import type { RentalCompanyAttachment } from '@/src/services/rentalCompanies';
+import {
+  isNameInLanguage,
+  NAME_LANGUAGE_MESSAGE_KEYS,
+  nameInputAttributes,
+} from '@/src/lib/nameLanguage';
 
 type FieldName =
   | 'en_name'
@@ -190,10 +195,14 @@ export default function RentalCompanyEntryModal({
 
     if (!trimmedEnglishName) {
       nextErrors.en_name = [tForm('requiredField')];
+    } else if (!isNameInLanguage(trimmedEnglishName, 'en')) {
+      nextErrors.en_name = [tForm(NAME_LANGUAGE_MESSAGE_KEYS.en)];
     }
 
     if (!trimmedArabicName) {
       nextErrors.ar_name = [tForm('requiredField')];
+    } else if (!isNameInLanguage(trimmedArabicName, 'ar')) {
+      nextErrors.ar_name = [tForm(NAME_LANGUAGE_MESSAGE_KEYS.ar)];
     }
 
     if (!trimmedCommercialRegister) {
@@ -255,6 +264,7 @@ export default function RentalCompanyEntryModal({
               placeholder={tForm('enName')}
               errors={errors.en_name}
               required
+              {...nameInputAttributes('en')}
             />
 
             <Input
@@ -267,6 +277,7 @@ export default function RentalCompanyEntryModal({
               placeholder={tForm('arName')}
               errors={errors.ar_name}
               required
+              {...nameInputAttributes('ar')}
             />
 
             <Input

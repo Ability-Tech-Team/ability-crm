@@ -6,11 +6,13 @@ export function getUnitBlockCategoriesModalFields(
   return [
     {
       name: 'en_name',
+      language: 'en',
       label: tForm('enName'),
       required: true,
     },
     {
       name: 'ar_name',
+      language: 'ar',
       label: tForm('arName'),
       required: true,
     },

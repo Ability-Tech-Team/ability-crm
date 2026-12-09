@@ -5,8 +5,8 @@ export function getDepartmentModalFields(
   showInMobileOptions: { value: string; label: string }[],
 ): ModalField[] {
   return [
-    { name: 'en_name', label: tForm('enName'), required: true },
-    { name: 'ar_name', label: tForm('arName'), required: true },
+    { name: 'en_name', label: tForm('enName'), required: true, language: 'en' },
+    { name: 'ar_name', label: tForm('arName'), required: true, language: 'ar' },
     {
       name: 'show_in_mobile',
       label: tForm('showInMobile'),

@@ -10,12 +10,14 @@ export function getProjectModalFields(
   return [
     {
       name: 'en_name',
+      language: 'en',
       label: tForm('enName'),
       required: true,
       maxLength: PROJECT_NAME_MAX_LENGTH,
     },
     {
       name: 'ar_name',
+      language: 'ar',
       label: tForm('arName'),
       required: true,
       maxLength: PROJECT_NAME_MAX_LENGTH,

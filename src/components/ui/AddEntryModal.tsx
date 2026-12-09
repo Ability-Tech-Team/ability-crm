@@ -6,6 +6,12 @@ import { X } from 'lucide-react';
 import Button from './Button';
 import Input from './Input';
 import Select, { type SelectOption } from './Select';
+import {
+  isNameInLanguage,
+  NAME_LANGUAGE_MESSAGE_KEYS,
+  nameInputAttributes,
+  type NameLanguage,
+} from '@/src/lib/nameLanguage';
 
 export type ModalField = {
   name: string;
@@ -25,6 +31,11 @@ export type ModalField = {
   step?: string | number;
   /** For text fields: the longest value the API accepts. */
   maxLength?: number;
+  /**
+   * For a name in one language (a definition's `en_name` or `ar_name`):
+   * refuses other letters and symbols, and types in that language's direction.
+   */
+  language?: NameLanguage;
   disabled?: boolean;
   /** A short note shown under the field. */
   hint?: string;
@@ -146,6 +157,13 @@ function AddEntryModalContent({
     for (const field of fields) {
       if (field.required && !values[field.name]?.trim()) {
         nextErrors[field.name] = [tForm('requiredField')];
+      } else if (
+        field.language &&
+        !isNameInLanguage(values[field.name] ?? '', field.language)
+      ) {
+        nextErrors[field.name] = [
+          tForm(NAME_LANGUAGE_MESSAGE_KEYS[field.language]),
+        ];
       }
     }
 
@@ -246,6 +264,7 @@ function AddEntryModalContent({
         maxLength={field.maxLength}
         disabled={field.disabled}
         errors={errors[field.name]}
+        {...(field.language ? nameInputAttributes(field.language) : {})}
       />
     );
   };

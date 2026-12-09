@@ -29,12 +29,14 @@ export function getSubProjectModalFields(
     },
     {
       name: 'en_name',
+      language: 'en',
       label: tForm('enName'),
       required: true,
       maxLength: SUB_PROJECT_NAME_MAX_LENGTH,
     },
     {
       name: 'ar_name',
+      language: 'ar',
       label: tForm('arName'),
       required: true,
       maxLength: SUB_PROJECT_NAME_MAX_LENGTH,
