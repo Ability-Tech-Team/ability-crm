@@ -8,7 +8,7 @@ export default function ImportCounts({ record }: { record: ImportRecord }) {
   const t = useTranslations('imports');
   const items = [
     { key: 'insertedRows', value: record.insertedRows, tone: 'text-green-700' },
-    { key: 'updatedRows', value: record.updatedRows, tone: 'text-sky-700' },
+    { key: 'updatedRows', value: record.updatedRows, tone: 'text-cyan-700' },
     { key: 'skippedRows', value: record.skippedRows, tone: 'text-amber-700' },
   ] as const;
 

@@ -9,7 +9,7 @@ export const CLOSED_STATUS_ID = 3;
 
 export function getStatusBadgeClass(statusId: number | null | undefined) {
   if (statusId === OPEN_STATUS_ID) {
-    return 'border-sky-200 bg-sky-50 text-sky-700';
+    return 'border-cyan-200 bg-cyan-50 text-cyan-700';
   }
   if (statusId === DELAYED_STATUS_ID) {
     return 'border-amber-200 bg-amber-50 text-amber-700';

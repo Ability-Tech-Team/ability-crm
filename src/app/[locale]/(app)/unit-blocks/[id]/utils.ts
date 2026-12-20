@@ -14,7 +14,7 @@ export function getStatusBadgeClass(isActive: number): string {
 export function getTypeBadgeClass(isLegal: number): string {
   return isLegal === 1
     ? 'bg-amber-100 text-amber-700'
-    : 'bg-sky-100 text-sky-700';
+    : 'bg-cyan-100 text-cyan-700';
 }
 
 /**

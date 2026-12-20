@@ -11,7 +11,8 @@ export default function MaintenancePage() {
     <div className="fixed inset-0 z-9999 flex items-center justify-center overflow-y-auto bg-linear-to-b from-sky-50 via-white to-sky-50 px-4 py-6 sm:px-6 sm:py-10">
       <div className="flex w-full max-w-xl flex-col items-center text-center">
         <BrandMark
-          className="mb-6 h-20 select-none object-contain sm:h-24"
+          variant="wordmark"
+          className="mb-6 h-20 w-auto select-none object-contain sm:h-24"
           textClassName="mb-6 text-xl font-bold text-slate-700 sm:text-2xl"
         />
 

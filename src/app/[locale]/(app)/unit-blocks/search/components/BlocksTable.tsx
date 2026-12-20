@@ -101,7 +101,7 @@ export default function BlocksTable({
             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
               row.is_legal === 1
                 ? 'bg-amber-100 text-amber-700'
-                : 'bg-sky-100 text-sky-700'
+                : 'bg-cyan-100 text-cyan-700'
             }`}
           >
             {row.is_legal === 1 ? t('legalShort') : t('financeShort')}

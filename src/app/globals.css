@@ -1,5 +1,76 @@
 @import 'tailwindcss';
 
+/*
+ * Castello Development's brand (castello branch).
+ *
+ * The app's accent classes are Tailwind's `sky-*` and `blue-*`; on this branch
+ * both palettes are Castello gold, with 600 (buttons, links, active states)
+ * the exact brand gold #b59245. `slate-*` and `gray-*` are Tailwind's neutral
+ * greys, matching Castello's (#ececec, #a2a2a2, #757575, #222). Status colours
+ * that need a cool hue use `indigo-*`, which keeps Tailwind's values.
+ */
+@theme {
+  --color-gold-50: #faf7f2;
+  --color-gold-100: #f4efe3;
+  --color-gold-200: #e9dec7;
+  --color-gold-300: #dbcba6;
+  --color-gold-400: #cdb581;
+  --color-gold-500: #bfa15f;
+  --color-gold-600: #b59245;
+  --color-gold-700: #8b7035;
+  --color-gold-800: #725c2b;
+  --color-gold-900: #5b4922;
+  --color-gold-950: #413417;
+
+  --color-sky-50: var(--color-gold-50);
+  --color-sky-100: var(--color-gold-100);
+  --color-sky-200: var(--color-gold-200);
+  --color-sky-300: var(--color-gold-300);
+  --color-sky-400: var(--color-gold-400);
+  --color-sky-500: var(--color-gold-500);
+  --color-sky-600: var(--color-gold-600);
+  --color-sky-700: var(--color-gold-700);
+  --color-sky-800: var(--color-gold-800);
+  --color-sky-900: var(--color-gold-900);
+  --color-sky-950: var(--color-gold-950);
+
+  --color-blue-50: var(--color-gold-50);
+  --color-blue-100: var(--color-gold-100);
+  --color-blue-200: var(--color-gold-200);
+  --color-blue-300: var(--color-gold-300);
+  --color-blue-400: var(--color-gold-400);
+  --color-blue-500: var(--color-gold-500);
+  --color-blue-600: var(--color-gold-600);
+  --color-blue-700: var(--color-gold-700);
+  --color-blue-800: var(--color-gold-800);
+  --color-blue-900: var(--color-gold-900);
+  --color-blue-950: var(--color-gold-950);
+
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-slate-950: var(--color-neutral-950);
+
+  --color-gray-50: var(--color-neutral-50);
+  --color-gray-100: var(--color-neutral-100);
+  --color-gray-200: var(--color-neutral-200);
+  --color-gray-300: var(--color-neutral-300);
+  --color-gray-400: var(--color-neutral-400);
+  --color-gray-500: var(--color-neutral-500);
+  --color-gray-600: var(--color-neutral-600);
+  --color-gray-700: var(--color-neutral-700);
+  --color-gray-800: var(--color-neutral-800);
+  --color-gray-900: var(--color-neutral-900);
+  --color-gray-950: var(--color-neutral-950);
+}
+
 /* RTL Support */
 [dir='rtl'] {
   text-align: right;

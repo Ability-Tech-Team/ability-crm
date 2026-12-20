@@ -25,7 +25,7 @@ function getStatusBadgeClass(statusName?: string | null): string {
     n.includes('جديد') ||
     n.includes('مفتوح')
   )
-    return 'bg-sky-50 text-sky-700 ring-1 ring-sky-200';
+    return 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200';
   if (n.includes('progress') || n.includes('pending') || n.includes('قيد'))
     return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200';
   if (

@@ -135,7 +135,8 @@ export default function Header() {
         </button>
 
         <BrandMark
-          className="w-10 h-10 sm:w-16.25 sm:h-16.25 object-contain"
+          variant="wordmark"
+          className="h-8 w-auto sm:h-11 object-contain"
           textClassName="max-w-20 sm:max-w-40 truncate text-sm font-bold text-slate-700 sm:text-base"
         />
       </div>

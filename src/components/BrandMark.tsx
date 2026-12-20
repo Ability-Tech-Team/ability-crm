@@ -4,33 +4,47 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useClientBrand } from '@/src/hooks/useSession';
 
+/**
+ * Castello Development's logos (castello branch), served from `public/brand/`.
+ * They replace the logo uploaded to the backend (`/branding`).
+ */
+const CASTELLO_LOGOS = {
+  /** The shield alone, for square spaces such as printed receipts. */
+  mark: '/brand/castello-mark.png',
+  /** The shield with "Castello Development", for the header and full pages. */
+  wordmark: '/brand/castello-logo.png',
+} as const;
+
+const CASTELLO_NAME = 'Castello Development';
+
 type BrandMarkProps = {
   /** Classes for the logo image. */
   className?: string;
-  /** Classes for the name, shown when there is no logo. */
+  /** Classes for the name, shown if the logo can't be loaded. */
   textClassName?: string;
+  /** The shield alone (default) or the shield with the name. */
+  variant?: keyof typeof CASTELLO_LOGOS;
 };
 
-/** The client's logo, or its name, or the product name. */
-export default function BrandMark({ className, textClassName }: BrandMarkProps) {
+/** Castello Development's logo, or the client's name if it can't be loaded. */
+export default function BrandMark({ className, textClassName, variant = 'mark' }: BrandMarkProps) {
   const t = useTranslations('common');
-  const { name, logoUrl } = useClientBrand();
+  const { name } = useClientBrand();
   const [logoFailed, setLogoFailed] = useState(false);
-  const label = name ?? t('appName');
 
-  if (logoUrl && !logoFailed) {
-    // The logo is a signed link on the client's storage, outside next/image's
-    // configured domains.
+  if (!logoFailed) {
+    // A plain image: the print layouts need it in the page as it is, without
+    // next/image's wrapper and lazy loading.
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={logoUrl}
-        alt={label}
+        src={CASTELLO_LOGOS[variant]}
+        alt={CASTELLO_NAME}
         className={className}
         onError={() => setLogoFailed(true)}
       />
     );
   }
 
-  return <span className={textClassName}>{label}</span>;
+  return <span className={textClassName}>{name ?? t('appName')}</span>;
 }

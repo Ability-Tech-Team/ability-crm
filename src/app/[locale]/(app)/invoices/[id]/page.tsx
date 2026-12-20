@@ -146,7 +146,7 @@ function getStatusBg(statusName: string): string {
   if (isVoidRequestedStatus(statusName)) return 'bg-orange-50 text-orange-700';
   if (isVoidedStatus(statusName)) return 'bg-red-50 text-red-700';
   if (normalized.includes('confirmed') || normalized.includes('مؤكد'))
-    return 'bg-blue-50 text-blue-700';
+    return 'bg-indigo-50 text-indigo-700';
   return 'bg-slate-50 text-slate-700';
 }
 

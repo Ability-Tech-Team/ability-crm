@@ -49,7 +49,7 @@ function getStatusBg(statusName: string): string {
     n.includes('جديد') ||
     n.includes('مفتوح')
   )
-    return 'bg-sky-50 text-sky-700';
+    return 'bg-cyan-50 text-cyan-700';
   if (n.includes('progress') || n.includes('pending') || n.includes('قيد'))
     return 'bg-amber-50 text-amber-700';
   if (

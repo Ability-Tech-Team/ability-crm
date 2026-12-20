@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Open_Sans } from "next/font/google";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -6,6 +7,10 @@ import { Toaster } from "sonner";
 import MaintenanceProvider from "@/src/components/MaintenanceProvider";
 import { getLocaleDirection, routing } from "@/src/i18n/routing";
 import "../globals.css";
+
+// Castello Development's typeface. It has no Arabic letters, so Arabic text
+// keeps the browser's fallback font.
+const openSans = Open_Sans({ subsets: ["latin"], display: "swap" });
 
 type Props = {
   children: React.ReactNode;
@@ -36,7 +41,7 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <html lang={locale} dir={direction}>
-      <body>
+      <body className={openSans.className}>
         <NextIntlClientProvider>
           <MaintenanceProvider>{children}</MaintenanceProvider>
           <Toaster

@@ -74,14 +74,14 @@ function getStatusBadgeClass(status: string) {
   }
 
   if (normalized.includes('finished') || normalized.includes('completed')) {
-    return 'bg-blue-50 text-blue-700 border-blue-200';
+    return 'bg-indigo-50 text-indigo-700 border-indigo-200';
   }
 
   if (normalized.includes('cancel')) {
     return 'bg-red-50 text-red-700 border-red-200';
   }
 
-  return 'bg-sky-50 text-sky-700 border-sky-200';
+  return 'bg-cyan-50 text-cyan-700 border-cyan-200';
 }
 
 function getStatusLabel(status: string, t: (key: string) => string) {

@@ -204,8 +204,8 @@ export default function DashboardContent() {
                 <AreaChart data={chartData}>
                   <defs>
                     <linearGradient id="ticketFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#b59245" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#b59245" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -216,7 +216,7 @@ export default function DashboardContent() {
                     type="monotone"
                     dataKey="tickets"
                     name={t('tickets')}
-                    stroke="#3b82f6"
+                    stroke="#b59245"
                     fill="url(#ticketFill)"
                     strokeWidth={2}
                   />

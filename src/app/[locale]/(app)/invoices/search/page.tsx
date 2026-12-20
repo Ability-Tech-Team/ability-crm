@@ -156,7 +156,7 @@ function getStatusBg(
       return norm.includes('confirmed') || norm.includes('مؤكد');
     })
   )
-    return 'bg-blue-50 text-blue-700';
+    return 'bg-indigo-50 text-indigo-700';
   return 'bg-slate-50 text-slate-700';
 }
 

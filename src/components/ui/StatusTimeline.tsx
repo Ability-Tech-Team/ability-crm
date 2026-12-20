@@ -31,7 +31,7 @@ function getStatusStyles(statusName: string): { dot: string; badge: string } {
     status.includes('انشاء') ||
     status.includes('تم الإنشاء')
   ) {
-    return { dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700' };
+    return { dot: 'bg-cyan-500', badge: 'bg-cyan-50 text-cyan-700' };
   }
 
   if (
@@ -52,7 +52,7 @@ function getStatusStyles(statusName: string): { dot: string; badge: string } {
     status.includes('مؤكد') ||
     status.includes('تأكيد')
   ) {
-    return { dot: 'bg-blue-600', badge: 'bg-blue-50 text-blue-700' };
+    return { dot: 'bg-indigo-600', badge: 'bg-indigo-50 text-indigo-700' };
   }
 
   if (

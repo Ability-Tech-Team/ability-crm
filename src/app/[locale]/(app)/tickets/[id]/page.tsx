@@ -135,9 +135,9 @@ function isCanceledOrRejectedStatus(statusName: string): boolean {
 }
 
 function getStatusBg(statusName: string): string {
-  if (isCreatedStatus(statusName)) return 'bg-sky-50 text-sky-700';
+  if (isCreatedStatus(statusName)) return 'bg-cyan-50 text-cyan-700';
   if (isPaidStatus(statusName)) return 'bg-emerald-50 text-emerald-700';
-  if (isConfirmedStatus(statusName)) return 'bg-blue-50 text-blue-700';
+  if (isConfirmedStatus(statusName)) return 'bg-indigo-50 text-indigo-700';
   if (isInProgressStatus(statusName)) return 'bg-amber-50 text-amber-700';
   if (isCompletedStatus(statusName)) return 'bg-green-50 text-green-700';
   if (isCanceledOrRejectedStatus(statusName)) return 'bg-red-50 text-red-700';
