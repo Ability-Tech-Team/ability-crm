@@ -13,6 +13,29 @@ function showMediaError(): void {
   );
 }
 
+const PDF_MIME_TYPE = 'application/pdf';
+
+/**
+ * The file as `application/pdf` when its content is a PDF, whatever type
+ * storage gave it (older uploads can be `application/octet-stream`).
+ */
+async function withPdfType(blob: Blob): Promise<Blob> {
+  // The PDF header may come after a few other bytes, within the first 1 KB.
+  const head = await blob.slice(0, 1024).text();
+  return head.includes('%PDF-') ? new Blob([blob], { type: PDF_MIME_TYPE }) : blob;
+}
+
+/**
+ * The `sandbox` a frame showing this file needs, or null for none. Browsers
+ * refuse to show a PDF in a sandboxed frame. The browser treats the blob as
+ * its type says, so a blob typed as a PDF can only open in the PDF viewer.
+ * Everything else stays sandboxed: a blob has this app's origin, and an HTML
+ * file must not run its scripts here.
+ */
+export function mediaFrameSandbox(blob: Blob): '' | null {
+  return blob.type === PDF_MIME_TYPE ? null : '';
+}
+
 export async function fetchMediaBlob(
   url: string,
   signal?: AbortSignal,
@@ -32,7 +55,7 @@ export async function fetchMediaBlob(
   });
 
   if (!response.ok) throw new Error('Unable to load media');
-  return response.blob();
+  return withPdfType(await response.blob());
 }
 
 export function openMediaInNewTab(url: string): void {
@@ -51,8 +74,9 @@ export function openMediaInNewTab(url: string): void {
       target.document.body.style.cssText =
         'margin:0;background:#0f172a;width:100vw;height:100vh;overflow:hidden';
       const frame = target.document.createElement('iframe');
+      const sandbox = mediaFrameSandbox(blob);
+      if (sandbox !== null) frame.setAttribute('sandbox', sandbox);
       frame.src = objectUrl;
-      frame.sandbox.value = '';
       frame.referrerPolicy = 'no-referrer';
       frame.style.cssText = 'border:0;width:100%;height:100%';
       target.document.body.replaceChildren(frame);

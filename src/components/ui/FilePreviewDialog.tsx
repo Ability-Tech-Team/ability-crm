@@ -39,7 +39,9 @@ export default function FilePreviewDialog({
 }: FilePreviewDialogProps) {
   const t = useTranslations('common.filePreview');
   const overlayRef = useRef<HTMLDivElement>(null);
-  const { objectUrl, failed } = useSecureMediaUrl(open ? file?.url ?? null : null);
+  const { objectUrl, frameSandbox, failed } = useSecureMediaUrl(
+    open ? file?.url ?? null : null,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +106,7 @@ export default function FilePreviewDialog({
               <iframe
                 src={objectUrl}
                 title={file.name}
-                sandbox=""
+                sandbox={frameSandbox ?? undefined}
                 referrerPolicy="no-referrer"
                 className="h-[70vh] w-full rounded-xl border border-slate-200"
               />
