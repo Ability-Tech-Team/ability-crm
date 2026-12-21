@@ -3,6 +3,11 @@ import { projectScopeParam } from '@/src/lib/projectScope';
 
 // ─── Types ───────────────────────────────────────────────────
 
+/**
+ * What the community app stored with the request. Its image fields hold raw
+ * storage paths, which nothing can open: use the request's own
+ * `identification_images` and `national_id_image` instead.
+ */
 export interface OwnerRelativeRequestPayload {
   email?: string | null;
   phone?: string | null;
@@ -13,11 +18,14 @@ export interface OwnerRelativeRequestPayload {
   last_name?: string | null;
   unit_code?: string | null;
   first_name?: string | null;
-  profile_image?: string | null;
   identification_type?: string | null;
   identification_value?: string | null;
-  identification_images?: string[] | null;
   [key: string]: unknown;
+}
+
+/** A file of the request; the API signs `file_path` as a short-lived link. */
+export interface OwnerRelativeRequestFile {
+  file_path: string | null;
 }
 
 export interface OwnerRelativeRequestStatus {
@@ -47,6 +55,9 @@ export interface OwnerRelativeRequest {
   owner_id: number | null;
   relative_identification_id: string | null;
   payload: OwnerRelativeRequestPayload | null;
+  national_id_image?: OwnerRelativeRequestFile | null;
+  /** The national ID image is also the first of these. */
+  identification_images?: OwnerRelativeRequestFile[] | null;
   request_status_id: number | null;
   /** Why the request was rejected; the owner sees it in the community app. */
   reject_reason: string | null;

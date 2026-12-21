@@ -35,6 +35,7 @@ import {
   revertAcceptOwnerRelativeRequest,
   type OwnerRelativeRequest,
 } from '@/src/services/customerRelativeRequests';
+import { getFileExtension, getIdentificationImageUrls } from './utils';
 
 const LIMIT = 10;
 
@@ -92,12 +93,6 @@ function getRelativeFullName(row: OwnerRelativeRequest) {
   const first = row.payload?.first_name?.trim();
   const last = row.payload?.last_name?.trim();
   return [first, last].filter(Boolean).join(' ');
-}
-
-function getMediaImages(row: OwnerRelativeRequest) {
-  return (row.payload?.identification_images ?? []).filter(
-    (url): url is string => typeof url === 'string' && url.length > 0,
-  );
 }
 
 export default function CustomerRelativeRequestsPage() {
@@ -414,7 +409,7 @@ export default function CustomerRelativeRequestsPage() {
       alwaysVisible: true,
       disableRowLink: true,
       cell: (row) => {
-        const images = getMediaImages(row);
+        const images = getIdentificationImageUrls(row);
         if (images.length === 0) {
           return <span className="text-slate-300">—</span>;
         }
@@ -662,7 +657,7 @@ export default function CustomerRelativeRequestsPage() {
                       onClick={() =>
                         setPreviewFile({
                           url,
-                          name: `${t('media.title')} ${index + 1}`,
+                          name: `${t('media.title')} ${index + 1}${getFileExtension(url)}`,
                         })
                       }
                       className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
