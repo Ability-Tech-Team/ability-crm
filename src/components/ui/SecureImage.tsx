@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchMediaBlob } from '@/src/lib/downloadFile';
+import { fetchMediaBlob, mediaFrameSandbox } from '@/src/lib/downloadFile';
 
 type SecureImageProps = Omit<
   React.ImgHTMLAttributes<HTMLImageElement>,
@@ -14,6 +14,7 @@ export function useSecureMediaUrl(sourceUrl: string | null) {
   const [result, setResult] = useState<{
     sourceUrl: string;
     objectUrl: string | null;
+    frameSandbox: '' | null;
     failed: boolean;
   } | null>(null);
 
@@ -27,11 +28,16 @@ export function useSecureMediaUrl(sourceUrl: string | null) {
       .then((blob) => {
         if (controller.signal.aborted) return;
         nextObjectUrl = URL.createObjectURL(blob);
-        setResult({ sourceUrl, objectUrl: nextObjectUrl, failed: false });
+        setResult({
+          sourceUrl,
+          objectUrl: nextObjectUrl,
+          frameSandbox: mediaFrameSandbox(blob),
+          failed: false,
+        });
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setResult({ sourceUrl, objectUrl: null, failed: true });
+          setResult({ sourceUrl, objectUrl: null, frameSandbox: '', failed: true });
         }
       });
 
@@ -43,6 +49,8 @@ export function useSecureMediaUrl(sourceUrl: string | null) {
 
   return {
     objectUrl: result?.sourceUrl === sourceUrl ? result.objectUrl : null,
+    /** The `sandbox` for a frame showing the file; null for a PDF. */
+    frameSandbox: result?.sourceUrl === sourceUrl ? result.frameSandbox : '',
     failed: result?.sourceUrl === sourceUrl ? result.failed : false,
   };
 }
